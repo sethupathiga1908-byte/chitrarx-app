@@ -4,33 +4,32 @@
 
 @layer base {
   body {
-    background-color: #FAF9F6;
-    color: #1E293B;
+    background-color: #F8FAFC;
+    color: #0F172A;
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+
+  input[type="text"],
+  input[type="number"],
+  input[type="date"],
+  select {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition-all focus:border-[#0F766E] focus:ring-2 focus:ring-teal-500/20;
   }
 }
 
 .card {
-  @apply bg-white rounded-3xl border border-stone-200/80 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all;
+  @apply bg-white rounded-3xl border border-slate-200/80 p-6 shadow-[0_8px_30px_rgb(15,23,42,0.04)] transition-all;
 }
 
 .btn {
-  @apply inline-flex items-center justify-center gap-2 bg-[#0F766E] hover:bg-[#115E59] active:scale-[0.98] text-white font-bold px-5 py-3.5 rounded-2xl shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
+  @apply inline-flex items-center justify-center gap-2 bg-[#0F766E] hover:bg-[#115E59] active:scale-[0.98] text-white font-semibold px-5 py-3.5 rounded-2xl shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
 }
 
 .btn2 {
-  @apply inline-flex items-center justify-center gap-2 bg-stone-100 hover:bg-stone-200/80 active:scale-[0.98] text-slate-800 font-semibold px-4 py-3 rounded-2xl border border-stone-200 transition-all;
+  @apply inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200/80 active:scale-[0.98] text-slate-800 font-semibold px-4 py-3 rounded-2xl border border-slate-200/80 transition-all;
 }
 
-.text-teal {
-  color: #0F766E;
-}
-
-.text-amber {
-  color: #D97706;
-}
-
-.text-coral {
-  color: #DC2626;
+.back-btn {
+  @apply inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-[#0F766E] bg-white border border-slate-200/80 px-3.5 py-2 rounded-xl shadow-sm transition-all;
 }
