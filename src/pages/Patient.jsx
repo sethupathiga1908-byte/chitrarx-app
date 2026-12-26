@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Sun, CloudSun, Moon, Utensils, Check, Mic, Camera, AlertTriangle, ShieldCheck } from 'lucide-react'
+import {
+  Sun,
+  CloudSun,
+  Moon,
+  Utensils,
+  Check,
+  Mic,
+  Camera,
+  AlertTriangle,
+  ShieldCheck,
+  CheckCircle2,
+  Clock
+} from 'lucide-react'
 import { getMeds, status, take, speech, read, write, SLOTS, TAGS } from '../services/storage.js'
 import Layout from '../components/Layout.jsx'
 import { BackButton, MedicineCard, PrimaryButton, SecondaryButton, VoiceButton, EmptyState } from '../components/ui.jsx'
@@ -15,13 +27,18 @@ const RESULTS = {
 export default function Patient() {
   const { id } = useParams()
   const [, refresh] = useState(0)
-  const [lang, setLang] = useState('ta')
+  const [lang, setLang] = useState(() => read('chitrarx_lang', 'ta'))
   const [check, setCheck] = useState(null)
   const [demo, setDemo] = useState(false)
   const [rec, setRec] = useState(null)
   const [note, setNote] = useState('')
   const video = useRef(null)
   const m = getMeds().find(x => x.id === id)
+
+  const switchLang = code => {
+    setLang(code)
+    write('chitrarx_lang', code)
+  }
 
   useEffect(() => {
     if (check !== 'open') return
@@ -57,7 +74,9 @@ export default function Patient() {
 
   const tag = TAGS[m.tag]
   const hour = new Date().getHours()
-  const due = m.slots.find(s => status(m.id, s) !== 'Taken' && (demo || (hour >= SLOTS[s].hour - 1 && hour < SLOTS[s].hour + 2)))
+  const due = m.slots.find(
+    s => status(m.id, s) !== 'Taken' && (demo || (hour >= SLOTS[s].hour - 1 && hour < SLOTS[s].hour + 2))
+  )
   const expired = m.expiry < new Date().toLocaleDateString('en-CA')
   const blocked = expired || check === 'Mismatch' || check === 'Uncertain'
 
@@ -72,11 +91,17 @@ export default function Patient() {
     u.rate = lang === 'ta' ? 0.72 : 0.82
     const voices = window.speechSynthesis.getVoices()
     const preferred =
-      voices.find(v => v.lang.toLowerCase() === targetLang.toLowerCase() && (v.name.includes('Pallavi') || v.name.includes('Valluvar'))) ||
+      voices.find(
+        v =>
+          v.lang.toLowerCase() === targetLang.toLowerCase() &&
+          (v.name.includes('Pallavi') || v.name.includes('Valluvar'))
+      ) ||
       voices.find(v => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
       voices.find(v => v.lang.toLowerCase().startsWith(lang))
     if (preferred) u.voice = preferred
-    else if (lang === 'ta') setNote('Tamil voice not found on this device. Try Microsoft Edge or install a Tamil speech pack.')
+    else if (lang === 'ta') {
+      setNote('Tamil voice not found on this device. Try Microsoft Edge or install a Tamil speech pack.')
+    }
     window.speechSynthesis.speak(u)
   }
 
@@ -87,7 +112,8 @@ export default function Patient() {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const r = new MediaRecorder(stream), parts = []
+      const r = new MediaRecorder(stream)
+      const parts = []
       r.ondataavailable = e => parts.push(e.data)
       r.onstop = () => {
         stream.getTracks().forEach(t => t.stop())
@@ -110,10 +136,11 @@ export default function Patient() {
   return (
     <Layout>
       <div className="space-y-5 max-w-lg mx-auto">
-        <div className="flex items-center justify-between">
-          <BackButton to="/scan" label="Back to Scan" />
+        <div className="flex items-center justify-between gap-2">
+          <BackButton to="/scan" label={lang === 'ta' ? 'ஸ்கேனர்' : 'Back to Scan'} />
           <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#e6f4f1] text-[#0f766e] border border-[#0f766e]/15">
-            <ShieldCheck size={14} /> Demo Label
+            <ShieldCheck size={14} aria-hidden="true" />
+            {lang === 'ta' ? 'மாதிரி அட்டை' : 'Demo Label'}
           </span>
         </div>
 
@@ -122,8 +149,7 @@ export default function Patient() {
             <div className="grid grid-cols-3 gap-2.5">
               {m.slots.map(s => {
                 const I = ICONS[s]
-                const st = status(m.id, s)
-                const isTaken = st === 'Taken'
+                const isTaken = status(m.id, s) === 'Taken'
                 return (
                   <div
                     key={s}
@@ -131,10 +157,30 @@ export default function Patient() {
                       isTaken ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50/70 border-amber-200'
                     }`}
                   >
-                    <I size={32} className={`mx-auto mb-1 ${isTaken ? 'text-emerald-700' : 'text-amber-700'}`} />
-                    <div className="text-sm font-bold text-slate-900">{lang === 'ta' ? SLOTS[s].ta : SLOTS[s].en}</div>
-                    <div className={`text-xs font-bold mt-0.5 ${isTaken ? 'text-emerald-800' : 'text-amber-800'}`}>
-                      {isTaken ? 'Confirmed' : 'Reminder'}
+                    <I
+                      size={32}
+                      className={`mx-auto mb-1 ${isTaken ? 'text-emerald-700' : 'text-amber-700'}`}
+                      aria-hidden="true"
+                    />
+                    <div className="text-sm font-bold text-slate-900">
+                      {lang === 'ta' ? SLOTS[s].ta : SLOTS[s].en}
+                    </div>
+                    <div
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold mt-1 ${
+                        isTaken ? 'text-emerald-800' : 'text-amber-800'
+                      }`}
+                    >
+                      {isTaken ? (
+                        <>
+                          <CheckCircle2 size={12} aria-hidden="true" />
+                          <span>{lang === 'ta' ? 'எடுக்கப்பட்டது' : 'Confirmed'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Clock size={12} aria-hidden="true" />
+                          <span>{lang === 'ta' ? 'நினைவூட்டல்' : 'Reminder'}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                 )
@@ -142,19 +188,29 @@ export default function Patient() {
             </div>
 
             <div className="flex items-center justify-center gap-3 py-3.5 px-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 font-bold text-lg">
-              <Utensils size={20} className={m.food === 'before' ? 'opacity-40' : 'text-amber-700'} />
-              <span>{lang === 'ta' ? `உணவுக்கு ${m.food === 'after' ? 'பின்' : 'முன்'}` : m.food === 'after' ? 'After food' : 'Before food'}</span>
+              <Utensils
+                size={20}
+                className={m.food === 'before' ? 'opacity-45' : 'text-amber-700'}
+                aria-hidden="true"
+              />
+              <span>
+                {lang === 'ta'
+                  ? `உணவுக்கு ${m.food === 'after' ? 'பின்' : 'முன்'}`
+                  : m.food === 'after'
+                    ? 'After food'
+                    : 'Before food'}
+              </span>
             </div>
           </div>
         </MedicineCard>
 
         <div className="surface-card p-3 space-y-3">
-          <div className="grid grid-cols-2 gap-2 bg-[#f3f1ec] p-1 rounded-2xl">
+          <div className="grid grid-cols-2 gap-2 bg-[#f3f1ec] p-1 rounded-2xl" role="group" aria-label="Instruction language">
             <button
               type="button"
-              onClick={() => setLang('ta')}
+              onClick={() => switchLang('ta')}
               aria-pressed={lang === 'ta'}
-              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
+              className={`py-2.5 rounded-xl text-sm font-bold transition-all min-h-[44px] ${
                 lang === 'ta' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
@@ -162,21 +218,27 @@ export default function Patient() {
             </button>
             <button
               type="button"
-              onClick={() => setLang('en')}
+              onClick={() => switchLang('en')}
               aria-pressed={lang === 'en'}
-              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
+              className={`py-2.5 rounded-xl text-sm font-bold transition-all min-h-[44px] ${
                 lang === 'en' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
               English
             </button>
           </div>
-          <VoiceButton label={lang === 'ta' ? 'குரலில் கேட்க' : 'Listen to Instructions'} onClick={listen} />
+          <VoiceButton
+            label={lang === 'ta' ? 'குரலில் கேட்க' : 'Listen to Instructions'}
+            onClick={listen}
+          />
         </div>
 
         {expired && (
-          <div role="alert" className="flex items-center gap-3 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 font-bold">
-            <AlertTriangle size={22} className="shrink-0 text-rose-600" />
+          <div
+            role="alert"
+            className="flex items-center gap-3 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 font-bold"
+          >
+            <AlertTriangle size={22} className="shrink-0 text-rose-600" aria-hidden="true" />
             <span>Expired medicine. Do not take. எடுக்க வேண்டாம்.</span>
           </div>
         )}
@@ -185,40 +247,59 @@ export default function Patient() {
           <PrimaryButton
             className="w-full !min-h-[68px] text-xl !bg-emerald-700 hover:!bg-emerald-800"
             disabled={!due || blocked}
-            onClick={() => { take(m.id, due); refresh(n => n + 1) }}
+            onClick={() => {
+              take(m.id, due)
+              refresh(n => n + 1)
+            }}
           >
-            <Check size={26} strokeWidth={3} />
-            <span>I Took This Medicine</span>
+            <Check size={26} strokeWidth={3} aria-hidden="true" />
+            <span>{lang === 'ta' ? 'இந்த மருந்தை எடுத்தேன்' : 'I Took This Medicine'}</span>
           </PrimaryButton>
           {!due && (
             <p className="text-center text-xs text-slate-600 px-2">
               No dose is scheduled right now. If you missed a dose, ask your pharmacist — do not double it.
             </p>
           )}
-          <label className="flex items-center justify-center gap-2 text-xs text-slate-600 cursor-pointer pt-1">
-            <input type="checkbox" className="accent-[#0f766e]" checked={demo} onChange={e => setDemo(e.target.checked)} />
+          <label className="flex items-center justify-center gap-2 text-xs text-slate-600 cursor-pointer pt-1 min-h-[36px]">
+            <input
+              type="checkbox"
+              className="accent-[#0f766e]"
+              checked={demo}
+              onChange={e => setDemo(e.target.checked)}
+            />
             Demo: allow confirming outside time window
           </label>
         </div>
 
         <div className="surface-card p-4 space-y-3">
           <SecondaryButton className="w-full" onClick={() => setCheck('open')}>
-            <Camera size={18} className="text-[#0f766e]" />
-            <span>Check Blister Pack</span>
+            <Camera size={18} className="text-[#0f766e]" aria-hidden="true" />
+            <span>{lang === 'ta' ? 'மருந்து அட்டையை சரிபார்' : 'Check Blister Pack'}</span>
           </SecondaryButton>
           {check === 'open' && (
             <div className="space-y-3">
-              <video ref={video} autoPlay muted playsInline className="w-full rounded-2xl bg-slate-900 aspect-video object-cover" />
+              <video
+                ref={video}
+                autoPlay
+                muted
+                playsInline
+                className="w-full rounded-2xl bg-slate-900 aspect-video object-cover"
+              />
               <p className="text-xs text-slate-500 text-center">Demo preview: choose a simulated check result.</p>
               <div className="grid grid-cols-3 gap-2">
                 {Object.keys(RESULTS).map(k => (
-                  <SecondaryButton key={k} className="!py-2 text-xs" onClick={() => setCheck(k)}>{k}</SecondaryButton>
+                  <SecondaryButton key={k} className="!py-2 text-xs" onClick={() => setCheck(k)}>
+                    {k}
+                  </SecondaryButton>
                 ))}
               </div>
             </div>
           )}
           {RESULTS[check] && (
-            <div role="alert" className={`p-3.5 rounded-2xl border font-bold text-sm text-center ${RESULTS[check][0]}`}>
+            <div
+              role="alert"
+              className={`p-3.5 rounded-2xl border font-bold text-sm text-center ${RESULTS[check][0]}`}
+            >
               {RESULTS[check][1]}
             </div>
           )}
@@ -226,17 +307,30 @@ export default function Patient() {
 
         <div className="surface-card p-4 space-y-3">
           <SecondaryButton className="w-full" onClick={record}>
-            <Mic size={18} className={rec ? 'text-rose-600' : 'text-[#0f766e]'} />
-            <span>{rec ? 'Stop & Save Voice Note' : 'Record Family Voice Note'}</span>
+            <Mic size={18} className={rec ? 'text-rose-600' : 'text-[#0f766e]'} aria-hidden="true" />
+            <span>
+              {rec
+                ? 'Stop & Save Voice Note'
+                : lang === 'ta'
+                  ? 'குடும்பக் குரல் குறிப்பு பதிவு'
+                  : 'Record Family Voice Note'}
+            </span>
           </SecondaryButton>
           {voice && <audio controls src={voice} className="w-full rounded-xl" />}
         </div>
 
         {note && (
-          <p role="status" className="text-xs text-center font-semibold text-amber-900 bg-amber-50 p-3 rounded-2xl border border-amber-200">
+          <p
+            role="status"
+            className="text-xs text-center font-semibold text-amber-900 bg-amber-50 p-3 rounded-2xl border border-amber-200"
+          >
             {note}
           </p>
         )}
+
+        <p className="text-center text-xs text-slate-500 px-2">
+          Demo prototype with sample data. Always follow your licensed doctor or pharmacist’s advice.
+        </p>
       </div>
     </Layout>
   )
