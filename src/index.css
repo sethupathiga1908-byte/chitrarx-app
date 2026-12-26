@@ -2,34 +2,113 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --teal: #0f766e;
+  --teal-dark: #115e59;
+  --teal-soft: #e6f4f1;
+  --ivory: #faf8f4;
+  --surface: #ffffff;
+  --navy: #0f172a;
+  --navy-muted: #475569;
+  --mint: #d1fae5;
+  --amber: #b45309;
+  --amber-soft: #fef3c7;
+  --coral: #be123c;
+  --coral-soft: #ffe4e6;
+  --border: #e5e2dc;
+}
+
 @layer base {
+  html,
   body {
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: var(--ivory);
+    color: var(--navy);
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
 
-  input[type="text"],
-  input[type="number"],
-  input[type="date"],
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 3px solid rgba(15, 118, 110, 0.35);
+    outline-offset: 2px;
+  }
+
+  input[type='text'],
+  input[type='number'],
+  input[type='date'],
   select {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition-all focus:border-[#0F766E] focus:ring-2 focus:ring-teal-500/20;
+    @apply w-full rounded-2xl border bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition-all;
+    border-color: var(--border);
+  }
+
+  input[type='text']:focus,
+  input[type='number']:focus,
+  input[type='date']:focus,
+  select:focus {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
   }
 }
 
-.card {
-  @apply bg-white rounded-3xl border border-slate-200/80 p-6 shadow-[0_8px_30px_rgb(15,23,42,0.04)] transition-all;
+.surface-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04);
 }
 
-.btn {
-  @apply inline-flex items-center justify-center gap-2 bg-[#0F766E] hover:bg-[#115E59] active:scale-[0.98] text-white font-semibold px-5 py-3.5 rounded-2xl shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2.5 font-bold rounded-2xl px-5 py-3.5 text-white transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100;
+  background: linear-gradient(180deg, #0f766e 0%, #0d655e 100%);
+  box-shadow: 0 4px 14px rgba(15, 118, 110, 0.22);
+  min-height: 52px;
 }
 
-.btn2 {
-  @apply inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200/80 active:scale-[0.98] text-slate-800 font-semibold px-4 py-3 rounded-2xl border border-slate-200/80 transition-all;
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #115e59 0%, #0f4f4b 100%);
 }
 
-.back-btn {
-  @apply inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-[#0F766E] bg-white border border-slate-200/80 px-3.5 py-2 rounded-xl shadow-sm transition-all;
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 font-semibold rounded-2xl px-4 py-3 transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed;
+  background-color: var(--surface);
+  color: var(--navy);
+  border: 1px solid var(--border);
+  min-height: 48px;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: #f3f1ec;
+  border-color: #d6d2c9;
+}
+
+@keyframes scanline {
+  0% {
+    top: 12%;
+  }
+  50% {
+    top: 84%;
+  }
+  100% {
+    top: 12%;
+  }
+}
+
+.animate-scanline {
+  animation: scanline 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scanline {
+    animation: none;
+    top: 50%;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
