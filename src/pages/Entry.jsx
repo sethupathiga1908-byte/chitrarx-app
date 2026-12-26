@@ -9,7 +9,8 @@ import {
   RefreshCw,
   Sparkles,
   Loader2,
-  CheckCircle2
+  CheckCircle2,
+  ArrowRight
 } from 'lucide-react'
 import jsQR from 'jsqr'
 import { getMeds, read, write, TAGS } from '../services/storage.js'
@@ -69,9 +70,9 @@ export function Home() {
     }
   }[lang]
 
-  const enter = () => {
-    if (role !== 'patient') write('role', role)
-    go(role === 'patient' ? '/scan' : '/' + role)
+  const enter = (targetRole = role) => {
+    if (targetRole !== 'patient') write('role', targetRole)
+    go(targetRole === 'patient' ? '/scan' : '/' + targetRole)
   }
 
   return (
@@ -116,9 +117,15 @@ export function Home() {
         <section className="surface-card p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-700">{copy.workspace}</h2>
-            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-              {copy.demoLabel}
-            </span>
+            <button
+              type="button"
+              onClick={() => enter()}
+              className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 active:scale-95 transition-all cursor-pointer"
+              title="Open selected demo workspace"
+            >
+              <span>{copy.demoLabel}</span>
+              <ArrowRight size={12} aria-hidden="true" />
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -145,7 +152,7 @@ export function Home() {
             />
           </div>
 
-          <PrimaryButton className="w-full" onClick={enter}>
+          <PrimaryButton className="w-full" onClick={() => enter()}>
             {copy.cta}
           </PrimaryButton>
         </section>
