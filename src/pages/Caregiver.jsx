@@ -37,10 +37,10 @@ export default function Caregiver() {
   return (
     <Layout>
       <div className="space-y-5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <BackButton to="/" label="Home" />
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#e6f4f1] text-[#0f766e]">
-            <HeartPulse size={14} /> Caregiver Dashboard
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#e6f4f1] text-[#0f766e] border border-[#0f766e]/15">
+            <HeartPulse size={14} aria-hidden="true" /> Caregiver Dashboard
           </span>
         </div>
 
@@ -65,7 +65,10 @@ export default function Caregiver() {
             <p className="text-xs text-slate-500">Live status based on doses saved on this device.</p>
           </div>
           {doses.length === 0 ? (
-            <EmptyState title="No medicines scheduled" description="Add a medicine in the Pharmacist workspace to start tracking." />
+            <EmptyState
+              title="No medicines scheduled"
+              description="Add a medicine in the Pharmacist workspace to start tracking."
+            />
           ) : (
             <div className="divide-y divide-[#e5e2dc]">
               {doses.map(({ m, s, st }) => (
@@ -83,13 +86,15 @@ export default function Caregiver() {
 
         <section className="surface-card p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <BellRing size={20} className="text-[#0f766e]" />
+            <BellRing size={20} className="text-[#0f766e]" aria-hidden="true" />
             <h2 className="text-lg font-extrabold text-slate-900">WhatsApp / SMS Alerts</h2>
           </div>
-          <p className="text-xs text-slate-500">Demo mode: alerts are logged locally and are not sent to external phones.</p>
+          <p className="text-xs text-slate-500">
+            Demo mode: alerts are logged locally on this device and are not sent to external phones.
+          </p>
           <div className="flex gap-2.5 flex-wrap">
             <PrimaryButton onClick={() => send('Test alert')}>
-              <Send size={16} /> Send Test Alert
+              <Send size={16} aria-hidden="true" /> Send Test Alert
             </PrimaryButton>
             <SecondaryButton
               disabled={counts.Missed === 0}
@@ -101,7 +106,9 @@ export default function Caregiver() {
           {alerts.length > 0 && (
             <div className="space-y-1.5 pt-2 border-t border-[#e5e2dc]">
               {alerts.map((a, i) => (
-                <p key={i} className="text-xs text-slate-600 bg-[#faf8f4] px-3 py-2 rounded-xl border border-[#e5e2dc]">{a}</p>
+                <p key={i} className="text-xs text-slate-600 bg-[#faf8f4] px-3 py-2 rounded-xl border border-[#e5e2dc]">
+                  {a}
+                </p>
               ))}
             </div>
           )}
@@ -109,7 +116,7 @@ export default function Caregiver() {
 
         <section className="surface-card p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <PackageCheck size={20} className="text-[#0f766e]" />
+            <PackageCheck size={20} className="text-[#0f766e]" aria-hidden="true" />
             <h2 className="text-lg font-extrabold text-slate-900">Refill & Expiry Tracker</h2>
           </div>
           <div className="space-y-4">
@@ -120,9 +127,11 @@ export default function Caregiver() {
                 <div key={m.id} className="space-y-1.5">
                   <div className="flex justify-between text-sm">
                     <span className="font-bold text-slate-900">{m.name}</span>
-                    <span className="text-slate-600 font-medium">{m.stock} / {m.total} tablets</span>
+                    <span className="text-slate-600 font-medium">
+                      {m.stock} / {m.total} tablets
+                    </span>
                   </div>
-                  <ProgressBar value={m.stock} max={m.total} warning={low} />
+                  <ProgressBar value={m.stock} max={m.total} warning={low} label={`${m.name} remaining tablets`} />
                   <div className="flex items-center gap-3 text-xs font-bold">
                     {low && <span className="text-rose-700">Low stock</span>}
                     <span className={days <= 30 ? 'text-rose-700' : 'text-slate-500'}>
@@ -136,7 +145,10 @@ export default function Caregiver() {
         </section>
 
         <p className="text-xs text-center text-slate-500">
-          Saved for offline use on this device {'serviceWorker' in navigator && navigator.serviceWorker.controller ? '✓' : '(after next reload, on the deployed site)'}
+          Saved for offline use on this device{' '}
+          {'serviceWorker' in navigator && navigator.serviceWorker.controller
+            ? '✓'
+            : '(after next reload, on the deployed site)'}
         </p>
       </div>
     </Layout>
