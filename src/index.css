@@ -3,19 +3,41 @@
 @tailwind utilities;
 
 :root {
+  /* Brand & Semantic Colours */
   --teal: #0f766e;
   --teal-dark: #115e59;
   --teal-soft: #e6f4f1;
+  --mint: #d1fae5;
   --ivory: #faf8f4;
   --surface: #ffffff;
+  --surface-muted: #f3f1ec;
   --navy: #0f172a;
   --navy-muted: #475569;
-  --mint: #d1fae5;
+  --border: #e5e2dc;
+  --border-strong: #d6d2c9;
   --amber: #b45309;
   --amber-soft: #fef3c7;
   --coral: #be123c;
   --coral-soft: #ffe4e6;
-  --border: #e5e2dc;
+  --emerald: #047857;
+  --emerald-soft: #ecfdf5;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
+
+  /* Radii & Shadows */
+  --radius-md: 0.875rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.04);
+  --shadow-cta: 0 4px 14px rgba(15, 118, 110, 0.22);
+
+  /* Component Heights & Motion */
+  --touch-min: 48px;
+  --btn-height: 52px;
+  --header-height: 64px;
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
 }
 
 @layer base {
@@ -23,31 +45,45 @@
   body {
     background-color: var(--ivory);
     color: var(--navy);
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+    line-height: 1.25;
   }
 
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
-  select:focus-visible {
-    outline: 3px solid rgba(15, 118, 110, 0.35);
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid rgba(15, 118, 110, 0.38);
     outline-offset: 2px;
   }
 
   input[type='text'],
   input[type='number'],
   input[type='date'],
-  select {
-    @apply w-full rounded-2xl border bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none transition-all;
+  select,
+  textarea {
+    @apply w-full border bg-white px-4 py-3 text-base text-slate-900 shadow-sm outline-none;
     border-color: var(--border);
+    border-radius: var(--radius-lg);
+    min-height: var(--touch-min);
+    transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
   }
 
   input[type='text']:focus,
   input[type='number']:focus,
   input[type='date']:focus,
-  select:focus {
+  select:focus,
+  textarea:focus {
     border-color: var(--teal);
     box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
   }
@@ -56,32 +92,52 @@
 .surface-card {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 1.5rem;
-  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
 
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2.5 font-bold rounded-2xl px-5 py-3.5 text-white transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100;
-  background: linear-gradient(180deg, #0f766e 0%, #0d655e 100%);
-  box-shadow: 0 4px 14px rgba(15, 118, 110, 0.22);
-  min-height: 52px;
+  @apply inline-flex items-center justify-center gap-2.5 font-bold px-5 py-3.5 text-white active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100;
+  background: linear-gradient(180deg, var(--teal) 0%, #0d655e 100%);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-cta);
+  min-height: var(--btn-height);
+  transition: background var(--duration-fast) ease, transform var(--duration-fast) ease, opacity var(--duration-fast) ease;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #115e59 0%, #0f4f4b 100%);
+  background: linear-gradient(180deg, var(--teal-dark) 0%, #0f4f4b 100%);
 }
 
 .btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 font-semibold rounded-2xl px-4 py-3 transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed;
+  @apply inline-flex items-center justify-center gap-2 font-semibold px-4 py-3 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100;
   background-color: var(--surface);
   color: var(--navy);
   border: 1px solid var(--border);
-  min-height: 48px;
+  border-radius: var(--radius-lg);
+  min-height: var(--touch-min);
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, transform var(--duration-fast) ease;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: #f3f1ec;
-  border-color: #d6d2c9;
+  background-color: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+@keyframes pageFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: pageFade var(--duration-base) ease-out;
 }
 
 @keyframes scanline {
@@ -100,10 +156,20 @@
   animation: scanline 2.6s ease-in-out infinite;
 }
 
+@media print {
+  header,
+  nav {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-scanline {
-    animation: none;
-    top: 50%;
+  .animate-scanline,
+  .page-enter {
+    animation: none !important;
   }
   *,
   *::before,
