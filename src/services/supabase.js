@@ -8,6 +8,8 @@ export const supabase =
     ? createClient(supabaseUrl, supabaseAnonKey)
     : null
 
+console.log('Supabase connected:', Boolean(supabaseUrl && supabaseAnonKey))
+
 // 1. Medicines fetch pannuradhuku
 export async function fetchMedicines() {
   if (!supabase) return []
@@ -24,7 +26,10 @@ export async function fetchMedicines() {
 
 // 2. Oru puthu medicine add pannuradhuku (Pharmacist)
 export async function addMedicine(med) {
-  if (!supabase) return null
+  if (!supabase) {
+    console.error('Supabase client is not initialized. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.')
+    return null
+  }
   const { data, error } = await supabase
     .from('medicines')
     .insert([med])
@@ -34,6 +39,7 @@ export async function addMedicine(med) {
     console.error('Error adding medicine:', error.message)
     return null
   }
+  console.log('Medicine saved to Supabase:', data)
   return data
 }
 

@@ -68,8 +68,14 @@ export default function Pharmacist() {
     Boolean(ok && f.name.trim() && f.dose.trim() && f.food && f.slots.length && f.expiry && Number(f.stock) > 0)
   ][step]
 
-  const publish = () => {
-    const created = addMed({ ...f, stock: Number(f.stock), total: Number(f.stock) })
+  const publish = async () => {
+    const created = addMed({
+      ...f,
+      id: `chitra-rx-${Date.now().toString().slice(-4)}`,
+      stock: Number(f.stock),
+      total: Number(f.stock)
+    })
+    console.log('Published to ChitraRx:', created)
     setSel(created)
     setF(BLANK)
     setOk(false)
