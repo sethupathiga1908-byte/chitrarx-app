@@ -1,37 +1,77 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { Navigate } from 'react-router-dom'
 import { BellRing, Send, PackageCheck, HeartPulse } from 'lucide-react'
-import { getMeds, status, read, write, today, SLOTS } from '../services/storage.js'
+import { getMeds, status as localStatus, read, write, today, SLOTS } from '../services/storage.js'
+import { supabase, fetchMedicines, fetchAlerts, addAlert } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 import { BackButton, PrimaryButton, SecondaryButton, StatusBadge, ProgressBar, EmptyState } from '../components/ui.jsx'
 
 export default function Caregiver() {
-  const [, refresh] = useState(0)
+  const [remoteMeds, setRemoteMeds] = useState(null)
+  const [remoteLogs, setRemoteLogs] = useState([])
+  const [remoteAlerts, setRemoteAlerts] = useState(null)
+
+  const loadLiveData = useCallback(async () => {
+    if (!supabase) return
+    const todayStr = new Date().toISOString().split('T')[0]
+
+    const [medsData, alertsData, logsRes] = await Promise.all([
+      fetchMedicines(),
+      fetchAlerts(),
+      supabase.from('dose_logs').select('*').eq('dose_date', todayStr)
+    ])
+
+    if (medsData && medsData.length > 0) setRemoteMeds(medsData)
+    if (alertsData) setRemoteAlerts(alertsData)
+    if (logsRes?.data) setRemoteLogs(logsRes.data)
+  }, [])
 
   useEffect(() => {
-    const bump = () => refresh(n => n + 1)
-    const timer = setInterval(bump, 30000)
-    window.addEventListener('storage', bump)
+    loadLiveData()
+    const timer = setInterval(loadLiveData, 15000)
+    window.addEventListener('storage', loadLiveData)
     return () => {
       clearInterval(timer)
-      window.removeEventListener('storage', bump)
+      window.removeEventListener('storage', loadLiveData)
     }
-  }, [])
+  }, [loadLiveData])
 
   if (read('role') !== 'caregiver') return <Navigate to="/" />
 
-  const meds = getMeds()
-  const alerts = read('alerts', [])
-  const doses = meds.flatMap(m => m.slots.map(s => ({ m, s, st: status(m.id, s) })))
+  const meds = remoteMeds || getMeds()
+  const localAlerts = read('alerts', [])
+  const alerts =
+    remoteAlerts !== null
+      ? remoteAlerts.map(a => `${new Date(a.created_at).toLocaleString()}: ${a.message}`)
+      : localAlerts
+
+  const getStatus = (medId, slot) => {
+    const found = remoteLogs.find(l => l.medicine_id === medId && l.slot === slot)
+    if (found?.status) return found.status
+    return localStatus(medId, slot)
+  }
+
+  const doses = meds.flatMap(m =>
+    (Array.isArray(m.slots) ? m.slots : []).map(s => ({
+      m,
+      s,
+      st: getStatus(m.id, s)
+    }))
+  )
+
   const counts = {
     Taken: doses.filter(d => d.st === 'Taken').length,
     Pending: doses.filter(d => d.st === 'Pending').length,
     Missed: doses.filter(d => d.st === 'Missed').length
   }
 
-  const send = text => {
-    write('alerts', [`${new Date().toLocaleString()}: ${text} (simulated, nothing sent)`, ...alerts].slice(0, 20))
-    refresh(n => n + 1)
+  const send = async text => {
+    const msg = `${text} (simulated)`
+    write('alerts', [`${new Date().toLocaleString()}: ${msg}`, ...localAlerts].slice(0, 20))
+    const saved = await addAlert(msg)
+    if (saved) {
+      setRemoteAlerts(prev => [saved, ...(prev || [])].slice(0, 20))
+    }
   }
 
   return (
@@ -62,7 +102,7 @@ export default function Caregiver() {
         <section className="surface-card p-5 space-y-3">
           <div>
             <h1 className="text-xl font-extrabold text-slate-900">Today’s Medicine Schedule</h1>
-            <p className="text-xs text-slate-500">Live status based on doses saved on this device.</p>
+            <p className="text-xs text-slate-500">Live status synced with Supabase database.</p>
           </div>
           {doses.length === 0 ? (
             <EmptyState
@@ -75,7 +115,7 @@ export default function Caregiver() {
                 <div key={m.id + s} className="flex items-center justify-between py-3 gap-3">
                   <div>
                     <div className="font-bold text-slate-900 text-sm">{m.name}</div>
-                    <div className="text-xs text-slate-500">{SLOTS[s].en} dose</div>
+                    <div className="text-xs text-slate-500">{SLOTS[s]?.en || s} dose</div>
                   </div>
                   <StatusBadge status={st} />
                 </div>
@@ -90,7 +130,7 @@ export default function Caregiver() {
             <h2 className="text-lg font-extrabold text-slate-900">WhatsApp / SMS Alerts</h2>
           </div>
           <p className="text-xs text-slate-500">
-            Demo mode: alerts are logged locally on this device and are not sent to external phones.
+            Demo mode: alerts are saved live to Supabase and are not sent to external phones.
           </p>
           <div className="flex gap-2.5 flex-wrap">
             <PrimaryButton onClick={() => send('Test alert')}>
@@ -121,8 +161,9 @@ export default function Caregiver() {
           </div>
           <div className="space-y-4">
             {meds.map(m => {
+              const slotsCount = Array.isArray(m.slots) ? m.slots.length : 1
               const days = Math.ceil((new Date(m.expiry) - new Date(today())) / 86400000)
-              const low = m.stock <= m.slots.length * 7
+              const low = m.stock <= slotsCount * 7
               return (
                 <div key={m.id} className="space-y-1.5">
                   <div className="flex justify-between text-sm">
