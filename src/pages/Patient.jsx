@@ -14,6 +14,7 @@ import {
   Clock
 } from 'lucide-react'
 import { getMeds, status, take, speech, read, write, SLOTS, TAGS } from '../services/storage.js'
+import { fetchMedicines, logDose } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 import { BackButton, MedicineCard, PrimaryButton, SecondaryButton, VoiceButton, EmptyState } from '../components/ui.jsx'
 
@@ -32,8 +33,29 @@ export default function Patient() {
   const [demo, setDemo] = useState(false)
   const [rec, setRec] = useState(null)
   const [note, setNote] = useState('')
+  const [remoteMed, setRemoteMed] = useState(null)
+  const [loading, setLoading] = useState(true)
   const video = useRef(null)
-  const m = getMeds().find(x => x.id === id)
+
+  const localMed = getMeds().find(x => x.id === id)
+  const m = remoteMed || localMed
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    fetchMedicines()
+      .then(list => {
+        if (!active) return
+        const found = list.find(x => x.id === id)
+        if (found) setRemoteMed(found)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [id])
 
   const switchLang = code => {
     setLang(code)
@@ -57,13 +79,23 @@ export default function Patient() {
     }
   }, [check])
 
+  if (loading && !m) {
+    return (
+      <Layout>
+        <div className="space-y-4 max-w-lg mx-auto py-12 text-center">
+          <p className="text-sm font-semibold text-slate-600">Loading medicine details...</p>
+        </div>
+      </Layout>
+    )
+  }
+
   if (!m) {
     return (
       <Layout>
         <div className="space-y-4">
           <BackButton to="/scan" label="Back to Scan" />
           <EmptyState
-            title="Medicine not found on this device"
+            title="Medicine not found"
             description="Please scan a valid ChitraRx QR sticker or select one of the sample medicines."
             action={<Link to="/scan" className="btn-primary inline-flex">Go to QR Scanner</Link>}
           />
@@ -72,9 +104,10 @@ export default function Patient() {
     )
   }
 
-  const tag = TAGS[m.tag]
+  const tag = TAGS[m.tag] || Object.values(TAGS)[0]
+  const slots = Array.isArray(m.slots) ? m.slots : []
   const hour = new Date().getHours()
-  const due = m.slots.find(
+  const due = slots.find(
     s => status(m.id, s) !== 'Taken' && (demo || (hour >= SLOTS[s].hour - 1 && hour < SLOTS[s].hour + 2))
   )
   const expired = m.expiry < new Date().toLocaleDateString('en-CA')
@@ -147,7 +180,7 @@ export default function Patient() {
         <MedicineCard symbol={tag.symbol} color={tag.color} name={m.name} dose={m.dose} route={m.route}>
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-2.5">
-              {m.slots.map(s => {
+              {slots.map(s => {
                 const I = ICONS[s]
                 const isTaken = status(m.id, s) === 'Taken'
                 return (
@@ -249,6 +282,7 @@ export default function Patient() {
             disabled={!due || blocked}
             onClick={() => {
               take(m.id, due)
+              logDose(m.id, due, 'Taken')
               refresh(n => n + 1)
             }}
           >
