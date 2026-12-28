@@ -10,6 +10,7 @@ export default function Caregiver() {
   const [remoteMeds, setRemoteMeds] = useState(null)
   const [remoteLogs, setRemoteLogs] = useState([])
   const [remoteAlerts, setRemoteAlerts] = useState(null)
+  const [isLive, setIsLive] = useState(false)
 
   const loadLiveData = useCallback(async () => {
     if (!supabase) return
@@ -28,11 +29,24 @@ export default function Caregiver() {
 
   useEffect(() => {
     loadLiveData()
-    const timer = setInterval(loadLiveData, 15000)
     window.addEventListener('storage', loadLiveData)
+
+    if (!supabase) {
+      return () => window.removeEventListener('storage', loadLiveData)
+    }
+
+    const channel = supabase
+      .channel('chitrarx-caregiver-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'medicines' }, loadLiveData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'dose_logs' }, loadLiveData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'alerts' }, loadLiveData)
+      .subscribe(status => {
+        setIsLive(status === 'SUBSCRIBED')
+      })
+
     return () => {
-      clearInterval(timer)
       window.removeEventListener('storage', loadLiveData)
+      supabase.removeChannel(channel)
     }
   }, [loadLiveData])
 
@@ -68,20 +82,34 @@ export default function Caregiver() {
   const send = async text => {
     const msg = `${text} (simulated)`
     write('alerts', [`${new Date().toLocaleString()}: ${msg}`, ...localAlerts].slice(0, 20))
-    const saved = await addAlert(msg)
-    if (saved) {
-      setRemoteAlerts(prev => [saved, ...(prev || [])].slice(0, 20))
-    }
+    await addAlert(msg)
   }
 
   return (
     <Layout>
       <div className="space-y-5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <BackButton to="/" label="Home" />
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#e6f4f1] text-[#0f766e] border border-[#0f766e]/15">
-            <HeartPulse size={14} aria-hidden="true" /> Caregiver Dashboard
-          </span>
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-full border ${
+                isLive
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-50 text-slate-500 border-slate-200'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isLive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                }`}
+                aria-hidden="true"
+              />
+              {isLive ? 'Live' : 'Syncing...'}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#e6f4f1] text-[#0f766e] border border-[#0f766e]/15">
+              <HeartPulse size={14} aria-hidden="true" /> Caregiver Dashboard
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-3">
@@ -102,7 +130,7 @@ export default function Caregiver() {
         <section className="surface-card p-5 space-y-3">
           <div>
             <h1 className="text-xl font-extrabold text-slate-900">Today’s Medicine Schedule</h1>
-            <p className="text-xs text-slate-500">Live status synced with Supabase database.</p>
+            <p className="text-xs text-slate-500">Live real-time updates synced with Supabase.</p>
           </div>
           {doses.length === 0 ? (
             <EmptyState
