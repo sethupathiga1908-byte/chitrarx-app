@@ -61,7 +61,36 @@ export async function logDose(medicineId, slot, status = 'Taken') {
   return data
 }
 
-// 4. Alerts fetch & add pannuradhuku (Caregiver)
+// 4. Stock auto-decrease pannuradhuku (Patient takes a dose)
+export async function decrementStock(medicineId) {
+  if (!supabase) return null
+  const { data: current, error: fetchError } = await supabase
+    .from('medicines')
+    .select('stock')
+    .eq('id', medicineId)
+    .single()
+
+  if (fetchError || !current) {
+    console.error('Error fetching stock:', fetchError?.message)
+    return null
+  }
+
+  const nextStock = Math.max(0, Number(current.stock) - 1)
+  const { data, error } = await supabase
+    .from('medicines')
+    .update({ stock: nextStock })
+    .eq('id', medicineId)
+    .select()
+    .single()
+
+  if (error) {
+    console.error('Error updating stock:', error.message)
+    return null
+  }
+  return data
+}
+
+// 5. Alerts fetch & add pannuradhuku (Caregiver)
 export async function fetchAlerts() {
   if (!supabase) return []
   const { data, error } = await supabase

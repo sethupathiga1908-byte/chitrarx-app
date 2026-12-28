@@ -14,7 +14,7 @@ import {
   Clock
 } from 'lucide-react'
 import { getMeds, status, take, speech, read, write, SLOTS, TAGS } from '../services/storage.js'
-import { fetchMedicines, logDose } from '../services/supabase.js'
+import { fetchMedicines, logDose, decrementStock } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 import { BackButton, MedicineCard, PrimaryButton, SecondaryButton, VoiceButton, EmptyState } from '../components/ui.jsx'
 
@@ -283,6 +283,7 @@ export default function Patient() {
             onClick={() => {
               take(m.id, due)
               logDose(m.id, due, 'Taken')
+              decrementStock(m.id)
               refresh(n => n + 1)
             }}
           >

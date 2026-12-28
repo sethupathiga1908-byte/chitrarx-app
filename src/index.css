@@ -3,7 +3,6 @@
 @tailwind utilities;
 
 :root {
-  /* Brand & Semantic Colours */
   --teal: #0f766e;
   --teal-dark: #115e59;
   --teal-soft: #e6f4f1;
@@ -22,17 +21,14 @@
   --emerald: #047857;
   --emerald-soft: #ecfdf5;
 
-  /* Typography */
   --font-sans: 'Plus Jakarta Sans', 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
 
-  /* Radii & Shadows */
   --radius-md: 0.875rem;
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
   --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.04);
   --shadow-cta: 0 4px 14px rgba(15, 118, 110, 0.22);
 
-  /* Component Heights & Motion */
   --touch-min: 48px;
   --btn-height: 52px;
   --header-height: 64px;
