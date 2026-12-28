@@ -157,12 +157,37 @@
 }
 
 @media print {
-  header,
-  nav {
-    display: none !important;
+  @page {
+    size: auto;
+    margin: 12mm;
   }
+
   body {
     background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #sticker,
+  #sticker * {
+    visibility: visible;
+  }
+
+  #sticker {
+    position: fixed;
+    left: 50%;
+    top: 40%;
+    transform: translate(-50%, -50%);
+    width: 280px !important;
+    border: 2px solid #0f172a !important;
+    border-radius: 16px !important;
+    padding: 20px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 

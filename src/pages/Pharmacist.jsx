@@ -334,13 +334,17 @@ export default function Pharmacist() {
                 ))}
               </select>
             </div>
-            <div id="sticker" className="w-60 border-2 border-slate-900 rounded-2xl p-4 bg-white text-center mx-auto">
-              <div className="text-4xl" style={{ color: TAGS[sel.tag].color }} aria-hidden="true">
+            <div id="sticker" className="w-64 border-2 border-slate-900 rounded-2xl p-5 bg-white text-center mx-auto space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">ChitraRx</div>
+              <div className="text-4xl leading-none" style={{ color: TAGS[sel.tag].color }} aria-hidden="true">
                 {TAGS[sel.tag].symbol}
               </div>
-              <QRCodeSVG value={sel.id} size={150} className="mx-auto my-2" />
-              <div className="font-extrabold text-slate-900">{sel.name}</div>
-              <p className="text-xs text-slate-500">{sel.id}</p>
+              <QRCodeSVG value={sel.id} size={156} className="mx-auto my-2" />
+              <div className="font-extrabold text-lg text-slate-900 leading-tight">{sel.name}</div>
+              <div className="text-xs font-semibold text-slate-700">
+                {sel.dose} • {sel.food === 'after' ? 'After food' : 'Before food'}
+              </div>
+              <p className="text-[11px] font-mono text-slate-500 pt-1">{sel.id}</p>
             </div>
             <div className="flex flex-wrap gap-3 justify-center">
               <PrimaryButton onClick={() => window.print()}>
