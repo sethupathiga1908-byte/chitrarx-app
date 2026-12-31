@@ -3,15 +3,15 @@
 @tailwind utilities;
 
 :root {
-  --teal: #0f766e;
-  --teal-dark: #115e59;
+  --teal: #0b5f59;
+  --teal-dark: #084a45;
   --teal-soft: #e6f4f1;
   --mint: #d1fae5;
-  --ivory: #faf8f4;
+  --ivory: #fbfaf7;
   --surface: #ffffff;
   --surface-muted: #f3f1ec;
-  --navy: #0f172a;
-  --navy-muted: #475569;
+  --navy: #12233f;
+  --navy-muted: #3f4d66;
   --border: #e5e2dc;
   --border-strong: #d6d2c9;
   --amber: #b45309;
@@ -27,16 +27,25 @@
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
   --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.04);
-  --shadow-cta: 0 4px 14px rgba(15, 118, 110, 0.22);
+  --shadow-cta: 0 4px 14px rgba(11, 95, 89, 0.18);
 
-  --touch-min: 48px;
-  --btn-height: 52px;
+  --touch-min: 52px;
+  --btn-height: 56px;
   --header-height: 64px;
   --duration-fast: 150ms;
   --duration-base: 220ms;
 }
 
 @layer base {
+  html {
+    font-size: 106.25%;
+  }
+
+  :lang(ta) {
+    line-height: 1.75;
+    letter-spacing: 0;
+  }
+
   html,
   body {
     background-color: var(--ivory);
@@ -59,7 +68,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 3px solid rgba(15, 118, 110, 0.38);
+    outline: 3px solid #b86e00;
     outline-offset: 2px;
   }
 
@@ -95,7 +104,7 @@
 
 .btn-primary {
   @apply inline-flex items-center justify-center gap-2.5 font-bold px-5 py-3.5 text-white active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100;
-  background: linear-gradient(180deg, var(--teal) 0%, #0d655e 100%);
+  background: var(--teal);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-cta);
   min-height: var(--btn-height);
@@ -103,7 +112,7 @@
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--teal-dark) 0%, #0f4f4b 100%);
+  background: var(--teal-dark);
 }
 
 .btn-secondary {
