@@ -138,5 +138,5 @@ export async function syncFromSupabase() {
 
 export const speech = (m, lang) =>
   lang === 'ta'
-    ? `${m.name}. ${m.slots.map(s => SLOTS[s].ta).join(', ')} வேளையில், உணவுக்கு ${m.food === 'after' ? 'பின்' : 'முன்'} எடுத்துக்கொள்ளவும். அளவு: ${m.dose.replace('tablet', 'மாத்திரை')}.`
+    ? `${m.name}. ${m.slots.map(s => SLOTS[s].ta).join(', ')} வேளையில், உணவுக்கு ${m.food === 'after' ? 'பின்' : 'முன்'} எடுத்துக்கொள்ளவும். அளவு: ${m.dose.replace(/tablets/gi, 'மாத்திரைகள்').replace(/tablet/gi, 'மாத்திரை')}.`
     : `${m.name}. Take ${m.dose} in the ${m.slots.map(s => SLOTS[s].en).join(' and ')}, ${m.food} food.`

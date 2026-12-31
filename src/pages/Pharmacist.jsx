@@ -3,6 +3,7 @@ import { Navigate, Link } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { Upload, Printer, Eye, AlertTriangle, ChevronRight, ShieldCheck, Pencil } from 'lucide-react'
 import { getMeds, addMed, read, SLOTS, TAGS, INTERACTIONS } from '../services/storage.js'
+import { saveMedicine } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 import { BackButton, PrimaryButton, SecondaryButton, StepIndicator } from '../components/ui.jsx'
 
@@ -71,11 +72,12 @@ export default function Pharmacist() {
   const publish = async () => {
     const created = addMed({
       ...f,
-      id: `chitra-rx-${Date.now().toString().slice(-4)}`,
+      id: `chitra-rx-${crypto.randomUUID().slice(0, 8)}`,
       stock: Number(f.stock),
       total: Number(f.stock)
     })
-    console.log('Published to ChitraRx:', created)
+    await saveMedicine(created)
+    console.log('Published to ChitraRx & Supabase:', created)
     setSel(created)
     setF(BLANK)
     setOk(false)
