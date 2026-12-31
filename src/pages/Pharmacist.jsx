@@ -316,11 +316,13 @@ export default function Pharmacist() {
                         />
                       </label>
                       <label className="block space-y-1 text-xs font-bold text-slate-700">
-                        Expiry
+                        Expiry Date
                         <input
-                          type="month"
+                          type="date"
                           value={medForm.expiry}
+                          onClick={e => e.target.showPicker?.()}
                           onChange={e => setMedForm(m => ({ ...m, expiry: e.target.value }))}
+                          className="w-full cursor-pointer"
                         />
                       </label>
                     </div>
