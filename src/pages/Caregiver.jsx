@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Navigate } from 'react-router-dom'
-import { BellRing, Send, PackageCheck, HeartPulse } from 'lucide-react'
+import { BellRing, Send, PackageCheck, HeartPulse, Clock } from 'lucide-react'
 import { getMeds, status as localStatus, read, write, today, SLOTS } from '../services/storage.js'
 import { supabase, fetchMedicines, fetchAlerts, addAlert } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
@@ -79,6 +79,10 @@ export default function Caregiver() {
     Missed: doses.filter(d => d.st === 'Missed').length
   }
 
+  const nextDose = doses
+    .filter(d => d.st === 'Pending' && SLOTS[d.s])
+    .sort((a, b) => SLOTS[a.s].hour - SLOTS[b.s].hour)[0]
+
   const send = async text => {
     const msg = `${text} (simulated)`
     write('alerts', [`${new Date().toLocaleString()}: ${msg}`, ...localAlerts].slice(0, 20))
@@ -106,31 +110,42 @@ export default function Caregiver() {
               />
               {isLive ? 'Live' : 'Syncing...'}
             </span>
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#e6f4f1] text-[#0f766e] border border-[#0f766e]/15">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-teal-50 text-teal border border-teal/15">
               <HeartPulse size={14} aria-hidden="true" /> Caregiver Dashboard
             </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="surface-card p-4 text-center">
-            <div className="text-2xl font-extrabold text-emerald-700">{counts.Taken}</div>
-            <div className="text-xs font-bold text-slate-600">Taken</div>
+        <section className="surface-card p-5 space-y-3" aria-label="Medicine completion">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[
+              ['Taken', 'bg-emerald-50 text-emerald-800'],
+              ['Pending', 'bg-amber-50 text-amber-800'],
+              ['Missed', 'bg-rose-50 text-rose-800']
+            ].map(([k, style]) => (
+              <div key={k} className={`rounded-2xl p-3 ${style}`}>
+                <div className="text-3xl font-extrabold">{counts[k]}</div>
+                <div className="text-base font-bold">{k}</div>
+              </div>
+            ))}
           </div>
-          <div className="surface-card p-4 text-center">
-            <div className="text-2xl font-extrabold text-amber-700">{counts.Pending}</div>
-            <div className="text-xs font-bold text-slate-600">Pending</div>
+          <div className="flex justify-between text-base font-bold">
+            <span>Today’s completion</span>
+            <span>{counts.Taken} of {doses.length} doses</span>
           </div>
-          <div className="surface-card p-4 text-center">
-            <div className="text-2xl font-extrabold text-rose-700">{counts.Missed}</div>
-            <div className="text-xs font-bold text-slate-600">Missed</div>
-          </div>
-        </div>
+          <ProgressBar value={counts.Taken} max={doses.length} label="Doses taken today" />
+          {nextDose && (
+            <p className="flex items-center gap-2 text-base">
+              <Clock size={20} className="shrink-0 text-teal" aria-hidden="true" />
+              <span>Next dose: <b>{nextDose.m.name}</b>, {SLOTS[nextDose.s].en}</span>
+            </p>
+          )}
+        </section>
 
         <section className="surface-card p-5 space-y-3">
           <div>
             <h1 className="text-xl font-extrabold text-slate-900">Today’s Medicine Schedule</h1>
-            <p className="text-xs text-slate-500">Live real-time updates synced with Supabase.</p>
+            <p className="text-sm text-slate-700">{isLive ? 'Updates automatically when medicine records change.' : 'Live updates are not connected. Reload to see the latest records.'}</p>
           </div>
           {doses.length === 0 ? (
             <EmptyState
@@ -138,12 +153,12 @@ export default function Caregiver() {
               description="Add a medicine in the Pharmacist workspace to start tracking."
             />
           ) : (
-            <div className="divide-y divide-[#e5e2dc]">
+            <div className="divide-y divide-line">
               {doses.map(({ m, s, st }) => (
                 <div key={m.id + s} className="flex items-center justify-between py-3 gap-3">
                   <div>
-                    <div className="font-bold text-slate-900 text-sm">{m.name}</div>
-                    <div className="text-xs text-slate-500">{SLOTS[s]?.en || s} dose</div>
+                    <div className="font-bold text-slate-900 text-lg">{m.name}</div>
+                    <div className="text-base text-slate-700 capitalize">{SLOTS[s]?.en || s} · {m.dose}</div>
                   </div>
                   <StatusBadge status={st} />
                 </div>
@@ -154,11 +169,11 @@ export default function Caregiver() {
 
         <section className="surface-card p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <BellRing size={20} className="text-[#0f766e]" aria-hidden="true" />
-            <h2 className="text-lg font-extrabold text-slate-900">WhatsApp / SMS Alerts</h2>
+            <BellRing size={20} className="text-teal" aria-hidden="true" />
+            <h2 className="text-lg font-extrabold text-slate-900">Missed Dose Alerts</h2>
           </div>
-          <p className="text-xs text-slate-500">
-            Demo mode: alerts are saved live to Supabase and are not sent to external phones.
+          <p className="text-sm text-slate-700">
+            Demo mode: alerts are only recorded here. No WhatsApp or SMS message is sent to any phone.
           </p>
           <div className="flex gap-2.5 flex-wrap">
             <PrimaryButton onClick={() => send('Test alert')}>
@@ -168,13 +183,13 @@ export default function Caregiver() {
               disabled={counts.Missed === 0}
               onClick={() => send('Missed: ' + doses.filter(d => d.st === 'Missed').map(d => d.m.name).join(', '))}
             >
-              Alert Missed Doses
+              Record Missed Dose Alert
             </SecondaryButton>
           </div>
           {alerts.length > 0 && (
-            <div className="space-y-1.5 pt-2 border-t border-[#e5e2dc]">
+            <div className="space-y-1.5 pt-2 border-t border-line">
               {alerts.map((a, i) => (
-                <p key={i} className="text-xs text-slate-600 bg-[#faf8f4] px-3 py-2 rounded-xl border border-[#e5e2dc]">
+                <p key={i} className="text-sm text-slate-700 bg-paper px-3 py-2 rounded-xl border border-line">
                   {a}
                 </p>
               ))}
@@ -184,8 +199,8 @@ export default function Caregiver() {
 
         <section className="surface-card p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <PackageCheck size={20} className="text-[#0f766e]" aria-hidden="true" />
-            <h2 className="text-lg font-extrabold text-slate-900">Refill & Expiry Tracker</h2>
+            <PackageCheck size={20} className="text-teal" aria-hidden="true" />
+            <h2 className="text-lg font-extrabold text-slate-900">Stock and Expiry</h2>
           </div>
           <div className="space-y-4">
             {meds.map(m => {
@@ -201,8 +216,8 @@ export default function Caregiver() {
                     </span>
                   </div>
                   <ProgressBar value={m.stock} max={m.total} warning={low} label={`${m.name} remaining tablets`} />
-                  <div className="flex items-center gap-3 text-xs font-bold">
-                    {low && <span className="text-rose-700">Low stock</span>}
+                  <div className="flex items-center gap-3 text-sm font-bold">
+                    {low && <span className="text-rose-700">Low stock: refill soon</span>}
                     <span className={days <= 30 ? 'text-rose-700' : 'text-slate-500'}>
                       {days < 0 ? 'Expired' : `Expires in ${days} days`}
                     </span>
@@ -213,7 +228,7 @@ export default function Caregiver() {
           </div>
         </section>
 
-        <p className="text-xs text-center text-slate-500">
+        <p className="text-sm text-center text-slate-700">
           Saved for offline use on this device{' '}
           {'serviceWorker' in navigator && navigator.serviceWorker.controller
             ? '✓'
