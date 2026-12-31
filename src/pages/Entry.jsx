@@ -1,10 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { UserRound, ShieldCheck, HeartPulse, Pill, ArrowRight, QrCode, Search } from 'lucide-react'
+import jsQR from 'jsqr'
+import {
+  UserRound,
+  ShieldCheck,
+  HeartPulse,
+  Pill,
+  ArrowRight,
+  QrCode,
+  Search,
+  Camera,
+  CameraOff,
+  Upload
+} from 'lucide-react'
 import { read, write, getMeds } from '../services/storage.js'
 import { fetchMedicines } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
-import { RoleCard } from '../components/ui.jsx'
+import { RoleCard, BackButton } from '../components/ui.jsx'
 
 export function Home() {
   const go = useNavigate()
@@ -99,15 +111,34 @@ export function Home() {
 
 export function Scan() {
   const go = useNavigate()
+  const videoRef = useRef(null)
+  const canvasRef = useRef(null)
+  const streamRef = useRef(null)
+  const rafRef = useRef(null)
+
+  const [scanning, setScanning] = useState(false)
   const [medId, setMedId] = useState('')
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
   const meds = getMeds()
 
-  const openById = async e => {
-    e.preventDefault()
-    const clean = medId.trim()
+  const stopCamera = () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current)
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop())
+      streamRef.current = null
+    }
+    setScanning(false)
+  }
+
+  useEffect(() => {
+    return () => stopCamera()
+  }, [])
+
+  const lookupAndGo = async raw => {
+    const clean = String(raw || '').trim()
     if (!clean) return
+    stopCamera()
     setErr('')
     setLoading(true)
 
@@ -124,7 +155,7 @@ export function Scan() {
         go(`/patient/${found.id}`)
         return
       }
-      setErr('Medicine ID not found. Check the QR sticker ID and try again.')
+      setErr('Medicine ID not found. Check the QR sticker and try again.')
     } catch {
       setErr('Could not check Supabase right now. Please try again.')
     } finally {
@@ -132,9 +163,72 @@ export function Scan() {
     }
   }
 
+  const startCamera = async () => {
+    setErr('')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      })
+      streamRef.current = stream
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+        await videoRef.current.play()
+      }
+      setScanning(true)
+
+      const tick = () => {
+        const video = videoRef.current
+        const canvas = canvasRef.current
+        if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
+          canvas.width = video.videoWidth
+          canvas.height = video.videoHeight
+          const ctx = canvas.getContext('2d')
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
+          const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })
+          if (code && code.data) {
+            lookupAndGo(code.data)
+            return
+          }
+        }
+        rafRef.current = requestAnimationFrame(tick)
+      }
+      rafRef.current = requestAnimationFrame(tick)
+    } catch {
+      setErr('Camera access denied or unavailable. Please upload a QR photo or enter the ID manually.')
+      setScanning(false)
+    }
+  }
+
+  const handleImageUpload = e => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setErr('')
+    const img = new Image()
+    img.onload = () => {
+      const canvas = canvasRef.current || document.createElement('canvas')
+      canvas.width = img.width
+      canvas.height = img.height
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
+      const code = jsQR(data.data, data.width, data.height)
+      if (code && code.data) {
+        lookupAndGo(code.data)
+      } else {
+        setErr('No QR code detected in that image. Try a clearer photo.')
+      }
+    }
+    img.src = URL.createObjectURL(file)
+  }
+
   return (
     <Layout>
       <div className="max-w-xl mx-auto space-y-5">
+        <div className="flex items-center justify-between">
+          <BackButton to="/home" label="Back to Home" />
+        </div>
+
         <div className="bento-card p-6 space-y-4">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-indigoBg text-white flex items-center justify-center shrink-0">
@@ -142,21 +236,60 @@ export function Scan() {
             </div>
             <div>
               <h1 className="text-xl font-extrabold text-indigoBg">Scan Medicine QR</h1>
-              <p className="text-xs text-slate-500">Enter the QR code ID or pick a medicine below.</p>
+              <p className="text-xs text-slate-500">Use camera, upload QR sticker photo, or enter the ID.</p>
             </div>
           </div>
 
-          <form onSubmit={openById} className="flex gap-2">
+          {/* Live Camera Box */}
+          <div className="rounded-2xl overflow-hidden bg-slate-900 relative min-h-[220px] flex items-center justify-center">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              className={`w-full max-h-[300px] object-cover ${scanning ? 'block' : 'hidden'}`}
+            />
+            <canvas ref={canvasRef} className="hidden" />
+            {!scanning && (
+              <div className="text-center p-6 space-y-3">
+                <Camera size={36} className="text-slate-400 mx-auto" />
+                <p className="text-xs text-slate-300">Tap below to start the camera scanner</p>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {!scanning ? (
+              <button type="button" onClick={startCamera} className="btn-emerald w-full">
+                <Camera size={18} /> Start Camera
+              </button>
+            ) : (
+              <button type="button" onClick={stopCamera} className="btn-soft w-full text-rose-700">
+                <CameraOff size={18} /> Stop Camera
+              </button>
+            )}
+            <label className="btn-indigo w-full cursor-pointer">
+              <Upload size={18} /> Upload QR
+              <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+            </label>
+          </div>
+
+          <form
+            onSubmit={e => {
+              e.preventDefault()
+              lookupAndGo(medId)
+            }}
+            className="flex gap-2 pt-2 border-t border-line"
+          >
             <input
               type="text"
               value={medId}
               onChange={e => setMedId(e.target.value)}
-              placeholder="e.g. chitra-rx-1234abcd"
+              placeholder="Or enter ID: chitra-rx-..."
               className="flex-1"
             />
             <button type="submit" disabled={loading} className="btn-emerald shrink-0">
               <Search size={18} aria-hidden="true" />
-              {loading ? 'Checking...' : 'Open'}
+              {loading ? '...' : 'Open'}
             </button>
           </form>
 
