@@ -26,6 +26,20 @@ export async function upsertMedicine(med) {
   return data
 }
 
+export async function addMedicine(med) {
+  return upsertMedicine(med)
+}
+
+export async function logDose(entry) {
+  const { data, error } = await supabase
+    .from('dose_logs')
+    .insert(entry)
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
 // --- Multi-Patient Helpers ---
 
 export async function upsertPatient(patient) {
