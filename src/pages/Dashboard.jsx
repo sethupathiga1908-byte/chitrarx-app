@@ -1,127 +1,206 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, QrCode, Flame, RefreshCw, Sunrise, Sun, Moon } from 'lucide-react'
-import { getMeds, status, read, SLOTS } from '../services/storage.js'
-import { fetchMedicines } from '../services/supabase.js'
+import {
+  Sunrise,
+  Sun,
+  Moon,
+  CheckCircle2,
+  Phone,
+  MessageCircle,
+  Plus,
+  QrCode,
+  ShieldCheck
+} from 'lucide-react'
+import { getMeds, read, write } from '../services/storage.js'
 import Layout from '../components/Layout.jsx'
 import { ProgressRing, StatusBadge } from '../components/ui.jsx'
 
+const SLOT_META = {
+  morning: { label: 'Morning', time: '8:00 AM', Icon: Sunrise, bg: 'bg-amber-50', color: 'text-amber-600' },
+  noon: { label: 'Afternoon', time: '1:00 PM', Icon: Sun, bg: 'bg-sky-50', color: 'text-sky-600' },
+  night: { label: 'Night', time: '9:00 PM', Icon: Moon, bg: 'bg-indigo-50', color: 'text-indigo-600' }
+}
+
 export default function Dashboard() {
-  const [meds, setMeds] = useState(() => getMeds())
   const userName = read('user_name', 'Chitra')
-  const role = read('role', 'patient')
+  const [pharmPhone, setPharmPhone] = useState(() => read('pharmacist_phone', ''))
+  const [editingPharm, setEditingPharm] = useState(false)
+  const meds = getMeds()
 
-  useEffect(() => {
-    fetchMedicines()
-      .then(list => {
-        if (list && list.length > 0) setMeds(list)
-      })
-      .catch(() => {})
-  }, [])
+  const [takenMap, setTakenMap] = useState(() => read('taken_today_map', {}))
 
-  const doses = meds.flatMap(m =>
-    (Array.isArray(m.slots) ? m.slots : []).map(s => ({
-      m,
-      s,
-      st: status(m.id, s)
+  const doseCards = meds.flatMap(m =>
+    (Array.isArray(m.slots) ? m.slots : ['morning']).map(slot => ({
+      key: `${m.id}_${slot}`,
+      med: m,
+      slot,
+      meta: SLOT_META[slot] || SLOT_META.morning
     }))
   )
-  const takenCount = doses.filter(d => d.st === 'Taken').length
-  const totalCount = doses.length || 1
-  const pct = Math.round((takenCount / totalCount) * 100)
 
-  const iconFor = slot =>
-    slot === 'morning' ? (
-      <Sunrise size={18} className="text-amberBg" />
-    ) : slot === 'noon' ? (
-      <Sun size={18} className="text-blue-500" />
-    ) : (
-      <Moon size={18} className="text-indigoBg" />
-    )
+  const takenCount = doseCards.filter(d => takenMap[d.key]).length
+  const totalCount = doseCards.length || 1
+
+  const markTaken = key => {
+    const next = { ...takenMap, [key]: true }
+    setTakenMap(next)
+    write('taken_today_map', next)
+  }
+
+  const savePharm = e => {
+    e.preventDefault()
+    write('pharmacist_phone', pharmPhone.trim())
+    setEditingPharm(false)
+  }
 
   return (
     <Layout>
       <div className="space-y-6">
-        {/* Welcome Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Top Greeting Header */}
+        <div className="bento-card p-6 bg-indigoBg text-white border-none flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-indigoBg">Hello, {userName}</h1>
-            <p className="text-sm text-slate-500 capitalize">
-              {role} Portal • {takenCount} of {doses.length} doses taken today
-            </p>
+            <p className="text-indigo-200 text-xs font-semibold">Good Morning!</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold">Hello, {userName}</h1>
           </div>
-          <div className="flex gap-2.5">
-            <Link to="/scan" className="btn-indigo">
-              <QrCode size={18} aria-hidden="true" /> Scan QR
+          <div className="flex flex-wrap gap-2">
+            <Link to="/scan" className="btn-emerald !min-h-[42px] text-sm">
+              <QrCode size={16} /> Scan QR
             </Link>
-            <Link to="/meds" className="btn-emerald">
-              <Plus size={18} aria-hidden="true" /> Add Med
+            <Link to="/meds" className="btn-soft !min-h-[42px] text-sm bg-white/10 text-white border-white/20 hover:bg-white/20">
+              <Plus size={16} /> Add Med
             </Link>
           </div>
         </div>
 
-        {/* Multi-column Bento Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {/* Card 1: Progress Ring */}
-          <div className="bento-card p-6 flex flex-col items-center justify-center text-center space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-600 uppercase tracking-wider">Medication Adherence</h2>
-            <ProgressRing value={takenCount} max={totalCount} size={136} stroke={12} label="Doses Taken" />
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-              <Flame size={14} className="text-amberBg" aria-hidden="true" />
-              Adherence Streak: 12 Days ({pct}% Today)
+        {/* Bento Grid: Adherence + Pharmacist Doubt + Daily Schedule */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Column: Adherence + Pharmacist Number */}
+          <div className="lg:col-span-4 space-y-6">
+            <div className="bento-card p-6 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="font-extrabold text-indigoBg text-lg">Medication Adherence</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  {takenCount} of {doseCards.length} doses taken today
+                </p>
+                <div className="mt-3 text-xs font-bold text-emeraldBg">
+                  ● Adherence Streak: 12 Days
+                </div>
+              </div>
+              <ProgressRing value={takenCount} max={totalCount} size={108} label="Today" />
+            </div>
+
+            {/* Pharmacist Doubt Support Card */}
+            <div className="bento-card p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 font-extrabold text-indigoBg">
+                  <ShieldCheck size={18} className="text-emeraldBg" />
+                  <span>Ask Pharmacist</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingPharm(s => !s)}
+                  className="text-xs font-bold text-indigoBg hover:underline"
+                >
+                  {editingPharm ? 'Cancel' : pharmPhone ? 'Edit' : 'Add Number'}
+                </button>
+              </div>
+
+              {editingPharm ? (
+                <form onSubmit={savePharm} className="flex gap-2">
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    value={pharmPhone}
+                    onChange={e => setPharmPhone(e.target.value.replace(/\D/g, ''))}
+                    placeholder="10-digit phone"
+                    className="flex-1"
+                  />
+                  <button type="submit" className="btn-emerald !min-h-[40px] text-xs px-4">
+                    Save
+                  </button>
+                </form>
+              ) : pharmPhone ? (
+                <div className="space-y-3">
+                  <div className="text-sm font-mono font-bold text-slate-700">+91 {pharmPhone}</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <a href={`tel:+91${pharmPhone}`} className="btn-indigo !min-h-[40px] text-xs">
+                      <Phone size={14} /> Call
+                    </a>
+                    <a
+                      href={`https://wa.me/91${pharmPhone}?text=${encodeURIComponent(`Hi, I am ${userName}. I have a doubt about my medicine schedule on ChitraRx.`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-emerald !min-h-[40px] text-xs"
+                    >
+                      <MessageCircle size={14} /> WhatsApp
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  Add your checking pharmacist's phone number to ask doubts directly via Call or WhatsApp.
+                </p>
+              )}
             </div>
           </div>
 
-          {/* Card 2: Today's Daily Schedule Preview */}
-          <div className="bento-card p-6 md:col-span-2 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-indigoBg">Daily Medication Schedule</h2>
-              <Link to="/schedule" className="text-xs font-bold text-emeraldBg hover:underline">
-                View Full Schedule →
-              </Link>
-            </div>
-            <div className="divide-y divide-line">
-              {doses.slice(0, 4).map(({ m, s, st }) => (
-                <div key={`${m.id}-${s}`} className="flex items-center justify-between py-3 gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-                      {iconFor(s)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-bold text-ink text-sm truncate">{m.name}</div>
-                      <div className="text-xs text-slate-500 capitalize">
-                        {SLOTS[s]?.en} • {m.dose}
+          {/* Right Column: Daily Medication Schedule (Morning / Afternoon / Night) */}
+          <div className="lg:col-span-8 space-y-4">
+            <h2 className="text-lg font-extrabold text-indigoBg">Daily Medication Schedule</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {['morning', 'noon', 'night'].map(slotKey => {
+                const meta = SLOT_META[slotKey]
+                const Icon = meta.Icon
+                const items = doseCards.filter(d => d.slot === slotKey)
+                return (
+                  <div key={slotKey} className="bento-card p-5 space-y-3">
+                    <div className="flex items-center gap-2.5 pb-2 border-b border-line">
+                      <div className={`w-9 h-9 rounded-xl ${meta.bg} ${meta.color} flex items-center justify-center`}>
+                        <Icon size={20} aria-hidden="true" />
+                      </div>
+                      <div>
+                        <div className="font-extrabold text-ink text-sm">{meta.label}</div>
+                        <div className="text-[11px] text-slate-500">{meta.time}</div>
                       </div>
                     </div>
-                  </div>
-                  <StatusBadge status={st} />
-                </div>
-              ))}
-            </div>
-          </div>
 
-          {/* Card 3: Quick Actions */}
-          <div className="bento-card p-6 md:col-span-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Link to="/meds" className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition-colors">
-              <Plus size={20} className="text-emeraldBg mb-2" />
-              <div className="font-bold text-sm text-ink">Add Medication</div>
-              <div className="text-[11px] text-slate-600">Create QR sticker</div>
-            </Link>
-            <Link to="/schedule" className="p-4 rounded-2xl bg-amber-50 border border-amber-200 hover:bg-amber-100 transition-colors">
-              <Sunrise size={20} className="text-amberBg mb-2" />
-              <div className="font-bold text-sm text-ink">Track Schedule</div>
-              <div className="text-[11px] text-slate-600">Morning / Noon / Night</div>
-            </Link>
-            <Link to="/caregiver" className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition-colors">
-              <RefreshCw size={20} className="text-indigoBg mb-2" />
-              <div className="font-bold text-sm text-ink">Caregiver Live</div>
-              <div className="text-[11px] text-slate-600">Stock & refills</div>
-            </Link>
-            <Link to="/chat" className="p-4 rounded-2xl bg-slate-100 border border-line hover:bg-slate-200 transition-colors">
-              <QrCode size={20} className="text-slate-700 mb-2" />
-              <div className="font-bold text-sm text-ink">AI Care Chat</div>
-              <div className="text-[11px] text-slate-600">Ask dosage doubts</div>
-            </Link>
+                    {items.length === 0 ? (
+                      <p className="text-xs text-slate-400 py-4 text-center">No doses scheduled</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {items.map(({ key, med }) => {
+                          const isTaken = Boolean(takenMap[key])
+                          return (
+                            <div key={key} className="p-3 rounded-xl bg-alabaster border border-line space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <div className="font-bold text-ink text-sm leading-tight">{med.name}</div>
+                                  <div className="text-[11px] text-slate-500">{med.dose} • {med.food} food</div>
+                                </div>
+                                <StatusBadge status={isTaken ? 'Taken' : slotKey === 'night' ? 'Pending' : 'Pending'} />
+                              </div>
+                              {!isTaken ? (
+                                <button
+                                  type="button"
+                                  onClick={() => markTaken(key)}
+                                  className="btn-emerald w-full !min-h-[34px] text-xs"
+                                >
+                                  <CheckCircle2 size={14} /> Mark as Taken
+                                </button>
+                              ) : (
+                                <div className="text-[11px] font-bold text-emerald-700 text-center">
+                                  ✓ Completed today
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </div>
       </div>
