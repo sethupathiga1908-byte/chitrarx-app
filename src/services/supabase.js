@@ -90,3 +90,21 @@ export async function fetchAlertsByPhone(phone) {
   if (error) throw error
   return data || []
 }
+export async function decrementStock(medId, amount = 1) {
+  const { data: current, error: readErr } = await supabase
+    .from('medicines')
+    .select('stock')
+    .eq('id', medId)
+    .single()
+  if (readErr) throw readErr
+
+  const nextStock = Math.max(0, (Number(current?.stock) || 0) - amount)
+  const { data, error } = await supabase
+    .from('medicines')
+    .update({ stock: nextStock })
+    .eq('id', medId)
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
