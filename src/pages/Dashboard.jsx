@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Sunrise,
@@ -9,9 +9,11 @@ import {
   MessageCircle,
   Plus,
   QrCode,
-  ShieldCheck
+  ShieldCheck,
+  Bell
 } from 'lucide-react'
 import { getMeds, read, write } from '../services/storage.js'
+import { fetchMedicinesByPhone, fetchAlertsByPhone } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 import { ProgressRing, StatusBadge } from '../components/ui.jsx'
 
@@ -22,12 +24,31 @@ const SLOT_META = {
 }
 
 export default function Dashboard() {
-  const userName = read('user_name', 'Chitra')
+  const userName = read('user_name', 'Patient')
+  const userPhone = read('user_phone', '')
   const [pharmPhone, setPharmPhone] = useState(() => read('pharmacist_phone', ''))
   const [editingPharm, setEditingPharm] = useState(false)
-  const meds = getMeds()
 
+  const [meds, setMeds] = useState(() => getMeds())
+  const [alerts, setAlerts] = useState([])
+  const [synced, setSynced] = useState(false)
   const [takenMap, setTakenMap] = useState(() => read('taken_today_map', {}))
+
+  useEffect(() => {
+    if (!userPhone) return
+    fetchMedicinesByPhone(userPhone)
+      .then(list => {
+        if (list.length > 0) {
+          setMeds(list)
+          setSynced(true)
+        }
+      })
+      .catch(() => {})
+
+    fetchAlertsByPhone(userPhone)
+      .then(list => setAlerts(list.slice(0, 3)))
+      .catch(() => {})
+  }, [userPhone])
 
   const doseCards = meds.flatMap(m =>
     (Array.isArray(m.slots) ? m.slots : ['morning']).map(slot => ({
@@ -62,7 +83,9 @@ export default function Dashboard() {
             <Link to="/" className="inline-flex items-center gap-1 text-xs font-bold text-indigo-200 hover:text-white">
               ← Back to Login
             </Link>
-            <p className="text-indigo-200 text-xs font-semibold pt-1">Good Morning!</p>
+            <p className="text-indigo-200 text-xs font-semibold pt-1">
+              {synced ? '● Live Cloud Synced' : 'Daily Overview'}
+            </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold">Hello, {userName}</h1>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -75,9 +98,23 @@ export default function Dashboard() {
           </div>
         </div>
 
+        {/* Live Caregiver Alerts Banner */}
+        {alerts.length > 0 && (
+          <div className="bento-card p-4 bg-amber-50 border-amber-200 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-amber-800 uppercase tracking-wider">
+              <Bell size={15} /> Caregiver Reminders
+            </div>
+            {alerts.map(a => (
+              <div key={a.id} className="text-sm font-bold text-amber-950">
+                • {a.message}
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Bento Grid: Adherence + Pharmacist Doubt + Daily Schedule */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Adherence + Pharmacist Number */}
+          {/* Left Column */}
           <div className="lg:col-span-4 space-y-6">
             <div className="bento-card p-6 flex items-center justify-between gap-4">
               <div>
@@ -92,7 +129,6 @@ export default function Dashboard() {
               <ProgressRing value={takenCount} max={totalCount} size={108} label="Today" />
             </div>
 
-            {/* Pharmacist Doubt Support Card */}
             <div className="bento-card p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-extrabold text-indigoBg">
@@ -147,7 +183,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Right Column: Daily Medication Schedule (Morning / Afternoon / Night) */}
+          {/* Right Column: Daily Medication Schedule */}
           <div className="lg:col-span-8 space-y-4">
             <h2 className="text-lg font-extrabold text-indigoBg">Daily Medication Schedule</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
