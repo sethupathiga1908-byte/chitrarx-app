@@ -1,6 +1,9 @@
 import { Link, useLocation } from 'react-router-dom'
 import { Home, QrCode, HeartPulse, ShieldCheck } from 'lucide-react'
 import { AppHeader } from './ui.jsx'
+import { read } from '../services/storage.js'
+
+const TA = { Home: 'முகப்பு', Scan: 'ஸ்கேன்', Caregiver: 'பராமரிப்பு', Pharmacist: 'மருந்தாளர்' }
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: Home },
@@ -11,6 +14,7 @@ const NAV_ITEMS = [
 
 export default function Layout({ children, rightHeader, showBottomNav = true }) {
   const { pathname } = useLocation()
+  const text = label => (read('chitrarx_lang', 'en') === 'ta' ? TA[label] : label)
 
   const desktopNav = (
     <nav aria-label="Desktop navigation" className="flex items-center gap-1">
@@ -22,11 +26,11 @@ export default function Layout({ children, rightHeader, showBottomNav = true }) 
             to={to}
             className={`px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
               active
-                ? 'bg-[#e6f4f1] text-[#0f766e]'
+                ? 'bg-teal-50 text-teal'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-[#f3f1ec]'
             }`}
           >
-            {label}
+            {text(label)}
           </Link>
         )
       })}
@@ -34,12 +38,12 @@ export default function Layout({ children, rightHeader, showBottomNav = true }) 
   )
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#faf8f4]">
+    <div className="min-h-screen flex flex-col bg-paper">
       <AppHeader center={desktopNav} right={rightHeader} />
 
       <main
         className={`flex-1 w-full max-w-4xl mx-auto px-4 py-5 page-enter ${
-          showBottomNav ? 'pb-24 sm:pb-10' : 'pb-10'
+          showBottomNav ? 'pb-28 sm:pb-10' : 'pb-10'
         }`}
       >
         {children}
@@ -48,7 +52,7 @@ export default function Layout({ children, rightHeader, showBottomNav = true }) 
       {showBottomNav && (
         <nav
           aria-label="Mobile navigation"
-          className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#e5e2dc] bg-white/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom)]"
+          className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-line bg-white/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom)]"
         >
           <div className="grid grid-cols-4 h-16">
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
@@ -57,12 +61,12 @@ export default function Layout({ children, rightHeader, showBottomNav = true }) 
                 <Link
                   key={to}
                   to={to}
-                  className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors ${
-                    active ? 'text-[#0f766e]' : 'text-slate-500 hover:text-slate-800'
+                  className={`flex flex-col items-center justify-center gap-1 text-xs font-bold transition-colors ${
+                    active ? 'text-teal' : 'text-slate-700 hover:text-slate-900'
                   }`}
                 >
-                  <Icon size={20} aria-hidden="true" />
-                  <span>{label}</span>
+                  <Icon size={24} aria-hidden="true" />
+                  <span className="leading-tight text-center">{text(label)}</span>
                 </Link>
               )
             })}

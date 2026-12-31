@@ -7,7 +7,7 @@ import {
   HeartPulse,
   UserRound,
   RefreshCw,
-  Sparkles,
+  Pill,
   Loader2,
   CheckCircle2,
   ArrowRight
@@ -31,37 +31,37 @@ export function Home() {
 
   const copy = {
     en: {
-      badge: 'Accessible Medicine Guidance',
-      title: 'Know your medicine. Feel more confident.',
-      subtitle: 'Simple visual schedules and Tamil/English voice instructions, right after scanning your medicine QR.',
+      badge: 'For patients, families and pharmacists',
+      title: 'Medicine Guidance Made Simple',
+      subtitle: 'Scan the sticker on your medicine to see and hear how to take it, in Tamil or English.',
       scan: 'Scan Medicine QR',
-      workspace: 'Choose your workspace',
-      demoLabel: 'Demo Access',
+      workspace: 'Who is using ChitraRx?',
+      demoLabel: 'Open demo',
       patientTitle: 'Patient',
-      patientDesc: 'Large symbols, food timing & voice guide',
+      patientDesc: 'See your medicine instructions and listen to them.',
       caregiverTitle: 'Caregiver',
-      caregiverDesc: 'Daily dose status, refills & reminders',
+      caregiverDesc: 'Check today’s doses, stock and refills.',
       pharmacistTitle: 'Pharmacist',
-      pharmacistDesc: '6-step medicine entry & QR sticker print',
+      pharmacistDesc: 'Enter a verified prescription and print its QR sticker.',
       cta:
         role === 'patient'
-          ? 'Open Patient Scanner'
-          : `Enter ${role.charAt(0).toUpperCase() + role.slice(1)} Demo`,
-      disclaimer: 'Interactive prototype using sample data. This app does not replace a doctor or pharmacist.'
+          ? 'Continue as Patient'
+          : `Continue as ${role.charAt(0).toUpperCase() + role.slice(1)} (demo)`,
+      disclaimer: 'Demo with sample data. ChitraRx does not replace your doctor or pharmacist.'
     },
     ta: {
-      badge: 'எளிய மருந்து வழிகாட்டி',
-      title: 'உங்கள் மருந்தை எளிதாக அறிந்து கொள்ளுங்கள்.',
-      subtitle: 'மருந்து QR குறியீட்டை ஸ்கேன் செய்து தமிழ் அல்லது ஆங்கிலத்தில் எளிய வழிகாட்டலைப் பெறுங்கள்.',
-      scan: 'மருந்து QR ஸ்கேன்',
-      workspace: 'உங்கள் பிரிவைத் தேர்ந்தெடுக்கவும்',
-      demoLabel: 'டெமோ அணுகல்',
+      badge: 'நோயாளி, குடும்பத்தினர், மருந்தாளருக்கு',
+      title: 'மருந்து வழிகாட்டல், இனி எளிது',
+      subtitle: 'மருந்தில் உள்ள ஸ்டிக்கரை ஸ்கேன் செய்யுங்கள். எப்படிச் சாப்பிடுவது என்று பார்க்கலாம், கேட்கலாம்.',
+      scan: 'மருந்து QR-ஐ ஸ்கேன் செய்',
+      workspace: 'நீங்கள் யார்?',
+      demoLabel: 'டெமோ திற',
       patientTitle: 'நோயாளி',
-      patientDesc: 'பெரிய குறியீடு, உணவு நேரம் & குரல் வழிகாட்டி',
+      patientDesc: 'உங்கள் மருந்து விவரத்தைப் பாருங்கள், கேளுங்கள்.',
       caregiverTitle: 'பராமரிப்பாளர்',
-      caregiverDesc: 'தினசரி மருந்து நிலை & நினைவூட்டல்கள்',
+      caregiverDesc: 'இன்றைய மருந்துகள், இருப்பு ஆகியவற்றைப் பாருங்கள்.',
       pharmacistTitle: 'மருந்தாளர்',
-      pharmacistDesc: 'மருந்து பதிவு & QR ஸ்டிக்கர் அச்சிடுதல்',
+      pharmacistDesc: 'மருந்துச் சீட்டைப் பதிவு செய்து QR அச்சிடுங்கள்.',
       cta:
         role === 'patient'
           ? 'நோயாளி ஸ்கேனரைத் திற'
@@ -78,15 +78,15 @@ export function Home() {
   return (
     <Layout
       rightHeader={
-        <div className="flex bg-[#f3f1ec] p-1 rounded-xl border border-[#e5e2dc]" role="group" aria-label="Language switch">
+        <div className="flex bg-cream p-1 rounded-xl border border-line" role="group" aria-label="Language switch">
           {['ta', 'en'].map(code => (
             <button
               key={code}
               type="button"
               onClick={() => switchLang(code)}
               aria-pressed={lang === code}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all min-h-[32px] ${
-                lang === code ? 'bg-white text-[#0f766e] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3 py-1 rounded-lg text-sm font-bold transition-all min-h-[48px] ${
+                lang === code ? 'bg-white text-teal shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {code === 'ta' ? 'தமிழ்' : 'EN'}
@@ -95,32 +95,32 @@ export function Home() {
         </div>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-6" lang={lang}>
         <section className="text-center space-y-2.5 pt-1">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full bg-[#e6f4f1] text-[#0f766e] border border-[#0f766e]/15">
-            <Sparkles size={13} aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-1.5 rounded-full bg-teal-50 text-teal border border-teal/15">
+            <Pill size={16} aria-hidden="true" />
             {copy.badge}
           </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
             {copy.title}
           </h1>
-          <p className="text-slate-600 text-base max-w-xl mx-auto leading-relaxed">
+          <p className="text-slate-700 text-lg max-w-xl mx-auto leading-relaxed">
             {copy.subtitle}
           </p>
         </section>
 
-        <Link to="/scan" className="btn-primary w-full !min-h-[88px] text-xl sm:text-2xl">
-          <QrCode size={32} aria-hidden="true" />
+        <Link to="/scan" className="btn-primary w-full !min-h-[112px] text-xl sm:text-2xl">
+          <QrCode size={48} aria-hidden="true" />
           <span>{copy.scan}</span>
         </Link>
 
         <section className="surface-card p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-700">{copy.workspace}</h2>
+            <h2 className="text-xl font-extrabold text-slate-900">{copy.workspace}</h2>
             <button
               type="button"
               onClick={() => enter()}
-              className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 active:scale-95 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[48px] text-sm font-bold px-4 py-2 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 active:scale-95 transition-all cursor-pointer"
               title="Open selected demo workspace"
             >
               <span>{copy.demoLabel}</span>
@@ -157,7 +157,7 @@ export function Home() {
           </PrimaryButton>
         </section>
 
-        <p className="text-center text-xs text-slate-500 px-4 leading-relaxed">{copy.disclaimer}</p>
+        <p className="text-center text-sm text-slate-700 px-4 leading-relaxed">{copy.disclaimer}</p>
       </div>
     </Layout>
   )
@@ -183,6 +183,9 @@ export function Scan() {
       stop: 'Stop Camera',
       demoHeading: 'Try demo medicines',
       sampleBadge: 'Sample Data',
+      opening: 'Opening your medicine...',
+      unknown: 'This QR code is not saved on this device. Try a sample medicine below.',
+      camera: 'The camera could not open. Allow camera access, or choose a sample medicine below.',
       disclaimer: 'Demo prototype with sample data. Not for real medication decisions.'
     },
     ta: {
@@ -195,6 +198,9 @@ export function Scan() {
       stop: 'கேமராவை நிறுத்து',
       demoHeading: 'மாதிரி மருந்துகளைப் பார்க்க',
       sampleBadge: 'மாதிரி தரவு',
+      opening: 'உங்கள் மருந்து திறக்கிறது...',
+      unknown: 'இந்த QR இந்தக் கருவியில் பதிவாகவில்லை. கீழே உள்ள மாதிரி மருந்தைத் தொடுங்கள்.',
+      camera: 'கேமரா திறக்கவில்லை. அனுமதி கொடுங்கள், அல்லது கீழே உள்ள மாதிரி மருந்தைத் தொடுங்கள்.',
       disclaimer: 'மாதிரித் தரவுகளுடன் கூடிய டெமோ மட்டுமே. உண்மையான மருத்துவ முடிவுகளுக்கு அல்ல.'
     }
   }[lang]
@@ -224,7 +230,7 @@ export function Scan() {
             navTimer = setTimeout(() => go('/patient/' + med.id), 600)
             return
           }
-          setMsg('This QR code is not saved on this device yet. Try a demo medicine below.')
+          setMsg('unknown')
         }
       }
       timer = setTimeout(tick, 300)
@@ -241,7 +247,7 @@ export function Scan() {
       .catch(() => {
         setStarting(false)
         setOn(false)
-        setMsg('Camera access was blocked or unavailable. Allow camera permission in your browser, or tap a demo medicine below.')
+        setMsg('camera')
       })
 
     return () => {
@@ -254,7 +260,7 @@ export function Scan() {
 
   return (
     <Layout>
-      <div className="space-y-5">
+      <div className="space-y-5 max-w-2xl mx-auto" lang={lang}>
         <div className="flex items-center justify-between">
           <BackButton to="/" label={copy.back} />
           <span className="text-xs font-bold text-slate-500">{copy.tag}</span>
@@ -270,7 +276,7 @@ export function Scan() {
             <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-center space-y-2">
               <CheckCircle2 size={36} className="mx-auto text-emerald-700" aria-hidden="true" />
               <div className="font-extrabold text-lg">{found.name}</div>
-              <p className="text-xs font-semibold">Opening medicine instructions...</p>
+              <p className="text-xs font-semibold">{copy.opening}</p>
             </div>
           ) : on ? (
             <div className="relative rounded-2xl overflow-hidden bg-slate-900 aspect-video">
@@ -300,7 +306,7 @@ export function Scan() {
 
           {msg && (
             <ErrorState
-              message={msg}
+              message={copy[msg]}
               onRetry={() => {
                 setMsg('')
                 setOn(false)
@@ -332,21 +338,21 @@ export function Scan() {
               <Link
                 key={m.id}
                 to={'/patient/' + m.id}
-                className="surface-card p-4 flex items-center gap-3 hover:border-[#0f766e] transition-all min-h-[68px]"
+                className="surface-card p-4 flex items-center gap-3 hover:border-teal transition-all min-h-[68px]"
               >
                 <span style={{ color: TAGS[m.tag].color }} className="text-3xl leading-none" aria-hidden="true">
                   {TAGS[m.tag].symbol}
                 </span>
                 <div>
                   <div className="font-bold text-slate-900 text-sm">{m.name}</div>
-                  <div className="text-xs text-slate-500">{m.dose}</div>
+                  <div className="text-sm text-slate-700">{m.dose}</div>
                 </div>
               </Link>
             ))}
           </div>
         </section>
 
-        <p className="text-center text-xs text-slate-500">{copy.disclaimer}</p>
+        <p className="text-center text-sm text-slate-700">{copy.disclaimer}</p>
       </div>
     </Layout>
   )
