@@ -1,10 +1,20 @@
-import colors from 'tailwindcss/colors'
-
+/** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './src/**/*.{js,jsx}'],
-  theme: { extend: {
-    colors: { paper: '#FBFAF7', cream: '#F5F1E8', line: '#E3DED3', teal: { ...colors.teal, DEFAULT: '#0B5F59' }, amber: { ...colors.amber, DEFAULT: '#92500A' }, coral: '#B4232A', done: '#146C43', ink: '#12233F' },
-    fontFamily: { sans: ['"Plus Jakarta Sans"', '"Noto Sans Tamil"', 'sans-serif'] }
-  } },
+  content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        indigoBg: '#1E1B4B',     // Royal Indigo (Header / Nav / Primary Accent)
+        emeraldBg: '#10B981',    // Electric Emerald (Mark as Taken / Active / Success)
+        amberBg: '#F59E0B',      // Warm Amber (Morning / Pending / Alert)
+        alabaster: '#F8FAFC',    // Soft Alabaster (Main Background)
+        line: '#E2E8F0',         // Subtle Card Borders
+        ink: '#0F172A'           // Crisp Dark Text
+      },
+      boxShadow: {
+        bento: '0 4px 20px -2px rgba(30, 27, 75, 0.06), 0 2px 6px -1px rgba(30, 27, 75, 0.04)'
+      }
+    }
+  },
   plugins: []
 }

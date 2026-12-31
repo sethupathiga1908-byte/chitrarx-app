@@ -15,8 +15,8 @@ import {
   CheckCircle2,
   Clock
 } from 'lucide-react'
-import { getMeds, status, take, speech, read, write, SLOTS, TAGS } from '../services/storage.js'
-import { fetchMedicines, logDose, decrementStock } from '../services/supabase.js'
+import { getMeds, status, take, speech, read, write, today, SLOTS, TAGS } from '../services/storage.js'
+import { supabase, fetchMedicines, logDose, decrementStock } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 import { BackButton, MedicineCard, PrimaryButton, SecondaryButton, VoiceButton, EmptyState } from '../components/ui.jsx'
 
@@ -37,25 +37,49 @@ export default function Patient() {
   const [note, setNote] = useState('')
   const [remoteMed, setRemoteMed] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [remoteTaken, setRemoteTaken] = useState([])
   const video = useRef(null)
 
   const localMed = getMeds().find(x => x.id === id)
   const m = remoteMed || localMed
 
+  // Live data: read from Supabase on open, then every 10 seconds
   useEffect(() => {
     let active = true
     setLoading(true)
-    fetchMedicines()
-      .then(list => {
-        if (!active) return
+    setRemoteMed(null)
+    setRemoteTaken([])
+
+    const load = async () => {
+      try {
+        const list = await fetchMedicines()
         const found = list.find(x => x.id === id)
-        if (found) setRemoteMed(found)
-      })
-      .finally(() => {
+        if (active && found) {
+          setRemoteMed(found)
+          // Keep this one medicine fresh locally so take() uses the latest stock
+          const local = getMeds()
+          write('meds', local.some(x => x.id === id) ? local.map(x => (x.id === id ? found : x)) : [...local, found])
+        }
+        if (supabase) {
+          const { data, error } = await supabase
+            .from('dose_logs')
+            .select('slot, status')
+            .eq('medicine_id', id)
+            .eq('dose_date', today())
+          if (active && !error && data) setRemoteTaken(data.filter(r => r.status === 'Taken').map(r => r.slot))
+        }
+      } catch (err) {
+        console.error('Live refresh failed:', err)
+      } finally {
         if (active) setLoading(false)
-      })
+      }
+    }
+
+    load()
+    const timer = setInterval(load, 10000)
     return () => {
       active = false
+      clearInterval(timer)
     }
   }, [id])
 
@@ -109,8 +133,9 @@ export default function Patient() {
   const tag = TAGS[m.tag] || Object.values(TAGS)[0]
   const slots = Array.isArray(m.slots) ? m.slots : []
   const hour = new Date().getHours()
+  const statusOf = s => (remoteTaken.includes(s) ? 'Taken' : status(m.id, s))
   const due = slots.find(
-    s => status(m.id, s) !== 'Taken' && (demo || (hour >= SLOTS[s].hour - 1 && hour < SLOTS[s].hour + 2))
+    s => statusOf(s) !== 'Taken' && (demo || (hour >= SLOTS[s].hour - 1 && hour < SLOTS[s].hour + 2))
   )
   const expired = m.expiry < new Date().toLocaleDateString('en-CA')
   const blocked = expired || check === 'Mismatch' || check === 'Uncertain'
@@ -119,7 +144,7 @@ export default function Patient() {
   const count = /^(\d+) tablets?$/.exec(m.dose)
   const doseText = ta && count ? `${count[1]} ${count[1] === '1' ? 'மாத்திரை' : 'மாத்திரைகள்'}` : m.dose
   const ordered = [...slots].sort((a, b) => SLOTS[a].hour - SLOTS[b].hour)
-  const next = ordered.find(s => status(m.id, s) !== 'Taken' && hour < SLOTS[s].hour + 2)
+  const next = ordered.find(s => statusOf(s) !== 'Taken' && hour < SLOTS[s].hour + 2)
   const nextText = next ? SLOTS[next][lang] : ordered[0] && `${ta ? 'நாளை' : 'Tomorrow'} ${SLOTS[ordered[0]][lang]}`
   const STATE = {
     Taken: [CheckCircle2, 'bg-emerald-50 border-emerald-300 text-emerald-900', ta ? 'எடுத்துவிட்டீர்கள்' : 'Taken'],
@@ -202,7 +227,7 @@ export default function Patient() {
             <div className="grid grid-cols-3 gap-2.5">
               {ordered.map(s => {
                 const I = ICONS[s]
-                const [Mark, style, text] = STATE[status(m.id, s)]
+                const [Mark, style, text] = STATE[statusOf(s)]
                 return (
                   <div key={s} className={`rounded-2xl p-2 text-center border-2 ${style}`}>
                     <I size={40} className="mx-auto mb-1" aria-hidden="true" />
@@ -277,6 +302,7 @@ export default function Patient() {
               take(m.id, due)
               logDose(m.id, due, 'Taken')
               decrementStock(m.id)
+              setRemoteTaken(prev => [...new Set([...prev, due])])
               refresh(n => n + 1)
             }}
           >
