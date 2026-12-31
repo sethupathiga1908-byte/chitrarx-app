@@ -1,361 +1,408 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Link } from 'react-router-dom'
-import { QRCodeSVG } from 'qrcode.react'
-import { Upload, Printer, Eye, AlertTriangle, ChevronRight, ShieldCheck, Pencil } from 'lucide-react'
-import { getMeds, addMed, read, SLOTS, TAGS, INTERACTIONS } from '../services/storage.js'
+import { QRCodeCanvas } from 'qrcode.react'
+import {
+  UserPlus,
+  Users,
+  Pill,
+  QrCode,
+  Printer,
+  CheckCircle2,
+  Sunrise,
+  Sun,
+  Moon
+} from 'lucide-react'
+import {
+  fetchAllPatients,
+  upsertPatient,
+  fetchMedicinesByPhone,
+  upsertMedicine
+} from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
-import { BackButton, PrimaryButton, SecondaryButton, StepIndicator } from '../components/ui.jsx'
-
-const STEPS = [
-  'Upload Prescription',
-  'Medicine & Strength',
-  'Dosage & Route',
-  'Schedule & Food',
-  'Symbol, Stock & Expiry',
-  'Review & Publish'
-]
-
-const DRAFT_KEY = 'chitrarx_pharmacist_draft'
-const BLANK = { name: '', dose: '', route: 'By mouth', food: '', slots: [], tag: 0, stock: 30, expiry: '' }
+import { BackButton } from '../components/ui.jsx'
 
 export default function Pharmacist() {
-  const [step, setStep] = useState(0)
-  const [f, setF] = useState(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(DRAFT_KEY)) || BLANK
-    } catch {
-      return BLANK
-    }
+  const [patients, setPatients] = useState([])
+  const [selected, setSelected] = useState(null)
+  const [meds, setMeds] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [showAddPatient, setShowAddPatient] = useState(false)
+
+  const [newPatient, setNewPatient] = useState({
+    name: '',
+    phone: '',
+    age: '',
+    condition: '',
+    doctor_name: ''
   })
-  const [ok, setOk] = useState(false)
-  const [image, setImage] = useState('')
-  const [sel, setSel] = useState(() => getMeds()[0])
+
+  const [medForm, setMedForm] = useState({
+    name: '',
+    dose: '1 tablet',
+    food: 'after',
+    slots: ['morning'],
+    stock: 30,
+    expiry: ''
+  })
+
+  const [latestQR, setLatestQR] = useState(null)
+  const [msg, setMsg] = useState('')
+
+  const loadPatients = async () => {
+    setLoading(true)
+    try {
+      const list = await fetchAllPatients()
+      setPatients(list)
+      if (list.length > 0 && !selected) {
+        setSelected(list[0])
+      }
+    } catch {
+      setMsg('Could not load patients from Supabase. Check connection.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(f))
-  }, [f])
+    loadPatients()
+  }, [])
 
-  if (read('role') !== 'pharmacist') return <Navigate to="/" />
+  useEffect(() => {
+    if (!selected?.phone) {
+      setMeds([])
+      return
+    }
+    fetchMedicinesByPhone(selected.phone)
+      .then(setMeds)
+      .catch(() => setMeds([]))
+  }, [selected])
 
-  const set = patch => {
-    setF(prev => ({ ...prev, ...patch }))
-    setOk(false)
+  const handleAddPatient = async e => {
+    e.preventDefault()
+    setMsg('')
+    try {
+      const saved = await upsertPatient({
+        name: newPatient.name.trim(),
+        phone: newPatient.phone.trim(),
+        age: newPatient.age.trim(),
+        condition: newPatient.condition.trim(),
+        doctor_name: newPatient.doctor_name.trim()
+      })
+      setPatients(prev => [saved, ...prev.filter(p => p.phone !== saved.phone)])
+      setSelected(saved)
+      setNewPatient({ name: '', phone: '', age: '', condition: '', doctor_name: '' })
+      setShowAddPatient(false)
+      setMsg(`✓ Patient ${saved.name} added!`)
+    } catch (err) {
+      setMsg(`Error adding patient: ${err.message}`)
+    }
   }
 
-  const upload = e => {
-    const file = e.target.files[0]
-    if (!file) return
-    setImage(URL.createObjectURL(file))
-    set({ ...BLANK, name: 'Atorvastatin 10mg', dose: '1 tablet', slots: ['night'] })
-  }
-
-  const low = f.name.toLowerCase()
-  const warnings = INTERACTIONS.flatMap(([a, b, why]) =>
-    getMeds().flatMap(m => {
-      const old = m.name.toLowerCase()
-      return (low.includes(a) && old.includes(b)) || (low.includes(b) && old.includes(a))
-        ? [`${f.name} + ${m.name}: ${why}`]
-        : []
+  const toggleSlot = slot => {
+    setMedForm(prev => {
+      const exists = prev.slots.includes(slot)
+      const next = exists ? prev.slots.filter(s => s !== slot) : [...prev.slots, slot]
+      return { ...prev, slots: next.length ? next : ['morning'] }
     })
-  )
-
-  const canNext = [
-    true,
-    Boolean(f.name.trim()),
-    Boolean(f.dose.trim() && f.route.trim()),
-    Boolean(f.food && f.slots.length > 0),
-    Boolean(Number(f.stock) > 0 && f.expiry),
-    Boolean(ok && f.name.trim() && f.dose.trim() && f.food && f.slots.length && f.expiry && Number(f.stock) > 0)
-  ][step]
-
-  const publish = () => {
-    const created = addMed({
-      ...f,
-      id: `chitra-rx-${crypto.randomUUID().slice(0, 8)}`,
-      stock: Number(f.stock),
-      total: Number(f.stock)
-    })
-    console.log('Published to ChitraRx & Supabase:', created)
-    setSel(created)
-    setF(BLANK)
-    setOk(false)
-    setImage('')
-    setStep(0)
-    sessionStorage.removeItem(DRAFT_KEY)
   }
 
-  const reviewRow = (label, value, targetStep) => (
-    <div className="flex items-start justify-between gap-3 py-2.5 border-b border-[#e5e2dc] last:border-b-0">
-      <div className="min-w-0">
-        <div className="text-xs font-semibold text-slate-500">{label}</div>
-        <div className="text-sm font-bold text-slate-900 break-words">{value}</div>
-      </div>
-      <button
-        type="button"
-        onClick={() => setStep(targetStep)}
-        className="inline-flex items-center gap-1 text-xs font-bold text-[#0f766e] hover:underline shrink-0 py-1 px-2 rounded-lg"
-      >
-        <Pencil size={12} aria-hidden="true" /> Edit
-      </button>
-    </div>
-  )
+  const handleAssignMed = async e => {
+    e.preventDefault()
+    if (!selected?.phone) return
+    setMsg('')
+    const id = `chitra-rx-${Date.now().toString(36)}`
+    try {
+      const saved = await upsertMedicine({
+        id,
+        patient_phone: selected.phone,
+        name: medForm.name.trim(),
+        dose: medForm.dose.trim(),
+        food: medForm.food,
+        slots: medForm.slots,
+        stock: Number(medForm.stock) || 30,
+        expiry: medForm.expiry.trim()
+      })
+      setMeds(prev => [saved, ...prev])
+      setLatestQR(saved)
+      setMedForm({
+        name: '',
+        dose: '1 tablet',
+        food: 'after',
+        slots: ['morning'],
+        stock: 30,
+        expiry: ''
+      })
+      setMsg(`✓ Assigned ${saved.name} to ${selected.name}!`)
+    } catch (err) {
+      setMsg(`Error assigning medicine: ${err.message}`)
+    }
+  }
 
   return (
     <Layout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between gap-2">
-          <BackButton
-            label={step === 0 ? 'Home' : 'Previous Step'}
-            onClick={step === 0 ? undefined : () => setStep(s => s - 1)}
-            to={step === 0 ? '/' : undefined}
-          />
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#e6f4f1] text-[#0f766e] border border-[#0f766e]/15">
-            <ShieldCheck size={14} aria-hidden="true" /> Pharmacist Studio
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <BackButton to="/" label="Back to Login" />
+          <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigoBg border border-indigo-200">
+            Pharmacist Rx Studio
           </span>
         </div>
 
-        <section className="surface-card p-6 space-y-6">
-          <div className="space-y-3">
-            <div>
-              <h1 className="text-2xl font-extrabold text-slate-900">Add Medicine Plan</h1>
-              <p className="text-xs text-slate-500 mt-0.5">All entered values are saved automatically while you move between steps.</p>
-            </div>
-            <StepIndicator steps={STEPS} current={step} />
+        {msg && (
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
+            <CheckCircle2 size={16} />
+            <span>{msg}</span>
           </div>
+        )}
 
-          {step === 0 && (
-            <div className="space-y-4">
-              <label className="block space-y-2">
-                <span className="text-sm font-bold text-slate-700 flex items-center gap-1.5">
-                  <Upload size={16} className="text-[#0f766e]" aria-hidden="true" /> Prescription Image (Optional)
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={upload}
-                  className="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#e6f4f1] file:text-[#0f766e] hover:file:bg-[#d1fae5]"
-                />
-              </label>
-              {image && (
-                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
-                  <img src={image} alt="Uploaded prescription" className="max-h-56 rounded-xl mx-auto" />
-                  <p className="text-xs font-semibold text-amber-900 text-center">
-                    Simulated demo values were prefilled. Please review and confirm every field in the next steps.
-                  </p>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: Patients List */}
+          <div className="lg:col-span-4 space-y-4">
+            <div className="bento-card p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 font-extrabold text-indigoBg">
+                  <Users size={18} />
+                  <h2>Patients ({patients.length})</h2>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddPatient(s => !s)}
+                  className="text-xs font-bold px-3 py-1.5 rounded-xl bg-emeraldBg text-white inline-flex items-center gap-1"
+                >
+                  <UserPlus size={14} /> {showAddPatient ? 'Close' : 'Add'}
+                </button>
+              </div>
+
+              {showAddPatient && (
+                <form onSubmit={handleAddPatient} className="p-4 rounded-2xl bg-alabaster border border-line space-y-3">
+                  <input
+                    required
+                    placeholder="Patient Full Name"
+                    value={newPatient.name}
+                    onChange={e => setNewPatient(p => ({ ...p, name: e.target.value }))}
+                  />
+                  <input
+                    required
+                    type="tel"
+                    maxLength={10}
+                    pattern="[0-9]{10}"
+                    placeholder="10-digit Mobile Number"
+                    value={newPatient.phone}
+                    onChange={e => setNewPatient(p => ({ ...p, phone: e.target.value.replace(/\D/g, '') }))}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      placeholder="Age"
+                      value={newPatient.age}
+                      onChange={e => setNewPatient(p => ({ ...p, age: e.target.value }))}
+                    />
+                    <input
+                      placeholder="Condition (e.g. BP)"
+                      value={newPatient.condition}
+                      onChange={e => setNewPatient(p => ({ ...p, condition: e.target.value }))}
+                    />
+                  </div>
+                  <input
+                    placeholder="Doctor Name"
+                    value={newPatient.doctor_name}
+                    onChange={e => setNewPatient(p => ({ ...p, doctor_name: e.target.value }))}
+                  />
+                  <button type="submit" className="btn-emerald w-full !min-h-[40px] text-xs">
+                    Save Patient
+                  </button>
+                </form>
               )}
-              <p className="text-xs text-slate-500">You can skip uploading and enter medicine details manually.</p>
-            </div>
-          )}
 
-          {step === 1 && (
-            <div className="space-y-4">
-              <label className="block space-y-1.5">
-                <span className="text-sm font-bold text-slate-700">Medicine name and strength</span>
-                <input
-                  type="text"
-                  placeholder="e.g. Metformin 500mg"
-                  value={f.name}
-                  onChange={e => set({ name: e.target.value })}
-                />
-              </label>
-              <p className="text-xs text-slate-500">Include both the medicine name and strength exactly as written on the prescription.</p>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-4">
-              <label className="block space-y-1.5">
-                <span className="text-sm font-bold text-slate-700">Dosage</span>
-                <input
-                  type="text"
-                  placeholder="e.g. 1 tablet"
-                  value={f.dose}
-                  onChange={e => set({ dose: e.target.value })}
-                />
-              </label>
-              <label className="block space-y-1.5">
-                <span className="text-sm font-bold text-slate-700">Administration route</span>
-                <input
-                  type="text"
-                  placeholder="e.g. By mouth"
-                  value={f.route}
-                  onChange={e => set({ route: e.target.value })}
-                />
-              </label>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="space-y-5">
-              <label className="block space-y-1.5">
-                <span className="text-sm font-bold text-slate-700">Food instruction</span>
-                <select value={f.food} onChange={e => set({ food: e.target.value })}>
-                  <option value="">Select food timing...</option>
-                  <option value="before">Before food (உணவுக்கு முன்)</option>
-                  <option value="after">After food (உணவுக்கு பின்)</option>
-                </select>
-              </label>
-
-              <div className="space-y-2">
-                <span className="text-sm font-bold text-slate-700 block">Daily schedule</span>
-                <div className="flex flex-wrap gap-2.5">
-                  {Object.keys(SLOTS).map(s => {
-                    const checked = f.slots.includes(s)
+              {loading ? (
+                <p className="text-xs text-slate-400 py-4 text-center">Loading patients...</p>
+              ) : patients.length === 0 ? (
+                <p className="text-xs text-slate-400 py-4 text-center">
+                  No patients yet. Click <b>Add</b> to register your first patient.
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                  {patients.map(p => {
+                    const active = selected?.phone === p.phone
                     return (
-                      <label
-                        key={s}
-                        className={`flex items-center gap-2 px-4 py-3 rounded-2xl border cursor-pointer text-sm font-bold min-h-[48px] transition-colors ${
-                          checked ? 'bg-[#e6f4f1] border-[#0f766e] text-[#0f766e]' : 'bg-white border-[#e5e2dc] text-slate-700'
+                      <button
+                        key={p.phone}
+                        type="button"
+                        onClick={() => {
+                          setSelected(p)
+                          setLatestQR(null)
+                        }}
+                        className={`w-full text-left p-3.5 rounded-2xl border-2 transition-all ${
+                          active
+                            ? 'border-emeraldBg bg-emerald-50/70'
+                            : 'border-line bg-white hover:border-indigoBg/30'
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          className="accent-[#0f766e]"
-                          checked={checked}
-                          onChange={e =>
-                            set({ slots: e.target.checked ? [...f.slots, s] : f.slots.filter(x => x !== s) })
-                          }
-                        />
-                        {SLOTS[s].en}
-                      </label>
+                        <div className="font-extrabold text-sm text-ink">{p.name}</div>
+                        <div className="text-[11px] font-mono text-slate-500">+91 {p.phone}</div>
+                        {p.condition && (
+                          <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigoBg">
+                            {p.condition}
+                          </span>
+                        )}
+                      </button>
                     )
                   })}
                 </div>
-              </div>
+              )}
             </div>
-          )}
+          </div>
 
-          {step === 4 && (
-            <div className="space-y-5">
-              <div className="space-y-2">
-                <span className="text-sm font-bold text-slate-700 block">Visual color & shape symbol</span>
-                <p className="text-xs text-slate-500">Pick a distinct symbol so elderly and low-literacy patients can recognize this medicine easily.</p>
-                <div className="grid grid-cols-4 gap-3 pt-1">
-                  {TAGS.map((t, i) => (
-                    <button
-                      key={t.symbol}
-                      type="button"
-                      onClick={() => set({ tag: i })}
-                      aria-pressed={f.tag === i}
-                      className={`h-20 rounded-2xl border-2 text-4xl flex items-center justify-center transition-all ${
-                        f.tag === i ? 'border-[#0f766e] bg-[#e6f4f1] shadow-sm' : 'border-[#e5e2dc] bg-white hover:border-slate-300'
-                      }`}
-                      style={{ color: t.color }}
-                    >
-                      {t.symbol}
-                    </button>
-                  ))}
-                </div>
+          {/* Right: Assign Medicine & QR Sticker */}
+          <div className="lg:col-span-8 space-y-6">
+            {!selected ? (
+              <div className="bento-card p-10 text-center space-y-2">
+                <Users size={36} className="text-slate-300 mx-auto" />
+                <h2 className="font-extrabold text-indigoBg">Select or Add a Patient</h2>
+                <p className="text-xs text-slate-500">
+                  Choose a patient from the left panel to assign medicines and generate QR stickers.
+                </p>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="block space-y-1.5">
-                  <span className="text-sm font-bold text-slate-700">Tablet count</span>
-                  <input type="number" min="1" value={f.stock} onChange={e => set({ stock: e.target.value })} />
-                </label>
-                <label className="block space-y-1.5">
-                  <span className="text-sm font-bold text-slate-700">Expiry date</span>
-                  <input type="date" value={f.expiry} onChange={e => set({ expiry: e.target.value })} />
-                </label>
-              </div>
-            </div>
-          )}
-
-          {step === 5 && (
-            <div className="space-y-4">
-              <div className="px-4 py-1 rounded-2xl bg-[#faf8f4] border border-[#e5e2dc]">
-                {reviewRow('Medicine Name & Strength', f.name, 1)}
-                {reviewRow('Dosage & Route', `${f.dose} (${f.route})`, 2)}
-                {reviewRow('Schedule & Food', `${f.slots.map(s => SLOTS[s].en).join(', ')} • ${f.food} food`, 3)}
-                {reviewRow(
-                  'Symbol, Stock & Expiry',
-                  `${TAGS[f.tag].symbol} • ${f.stock} tablets • Expires ${f.expiry}`,
-                  4
-                )}
-              </div>
-
-              {warnings.map(w => (
-                <div
-                  key={w}
-                  role="alert"
-                  className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-semibold"
-                >
-                  <AlertTriangle size={18} className="shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
-                  <span>{w}</span>
-                </div>
-              ))}
-
-              <p className="text-xs text-slate-500">
-                Interaction check uses a small sample list. No warning does not mean no interaction.
-              </p>
-
-              <label className="flex items-center gap-3 p-3.5 rounded-2xl border border-[#e5e2dc] bg-white cursor-pointer font-semibold text-sm min-h-[48px]">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 accent-[#0f766e]"
-                  checked={ok}
-                  onChange={e => setOk(e.target.checked)}
-                />
-                Verified by Licensed Pharmacist (demo confirmation)
-              </label>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#e5e2dc]">
-            <SecondaryButton disabled={step === 0} onClick={() => setStep(s => s - 1)}>
-              Previous
-            </SecondaryButton>
-            {step < STEPS.length - 1 ? (
-              <PrimaryButton disabled={!canNext} onClick={() => setStep(s => s + 1)}>
-                Next <ChevronRight size={18} aria-hidden="true" />
-              </PrimaryButton>
             ) : (
-              <PrimaryButton disabled={!canNext} onClick={publish}>
-                Publish Plan & Generate QR
-              </PrimaryButton>
+              <>
+                <form onSubmit={handleAssignMed} className="bento-card p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Assigning Prescription For
+                      </p>
+                      <h2 className="text-xl font-extrabold text-indigoBg">
+                        {selected.name} <span className="text-xs font-mono text-slate-500">(+91 {selected.phone})</span>
+                      </h2>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label className="block space-y-1 text-xs font-bold text-slate-700">
+                      Medicine Name & Strength *
+                      <input
+                        required
+                        placeholder="e.g. Metformin 500mg"
+                        value={medForm.name}
+                        onChange={e => setMedForm(m => ({ ...m, name: e.target.value }))}
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs font-bold text-slate-700">
+                      Dosage *
+                      <input
+                        required
+                        placeholder="e.g. 1 tablet"
+                        value={medForm.dose}
+                        onChange={e => setMedForm(m => ({ ...m, dose: e.target.value }))}
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs font-bold text-slate-700">
+                      Food Timing
+                      <select
+                        value={medForm.food}
+                        onChange={e => setMedForm(m => ({ ...m, food: e.target.value }))}
+                      >
+                        <option value="after">After food</option>
+                        <option value="before">Before food</option>
+                        <option value="with">With food</option>
+                      </select>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block space-y-1 text-xs font-bold text-slate-700">
+                        Stock Qty
+                        <input
+                          type="number"
+                          min="1"
+                          value={medForm.stock}
+                          onChange={e => setMedForm(m => ({ ...m, stock: e.target.value }))}
+                        />
+                      </label>
+                      <label className="block space-y-1 text-xs font-bold text-slate-700">
+                        Expiry
+                        <input
+                          placeholder="e.g. 12/2027"
+                          value={medForm.expiry}
+                          onChange={e => setMedForm(m => ({ ...m, expiry: e.target.value }))}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-bold text-slate-700">Daily Schedule Slots</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: 'morning', label: 'Morning', Icon: Sunrise },
+                        { id: 'noon', label: 'Afternoon', Icon: Sun },
+                        { id: 'night', label: 'Night', Icon: Moon }
+                      ].map(({ id, label, Icon }) => {
+                        const on = medForm.slots.includes(id)
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => toggleSlot(id)}
+                            className={`p-2.5 rounded-xl border-2 text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                              on
+                                ? 'border-emeraldBg bg-emerald-50 text-emerald-800'
+                                : 'border-line bg-white text-slate-500'
+                            }`}
+                          >
+                            <Icon size={15} /> {label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <button type="submit" className="btn-emerald w-full">
+                    <QrCode size={18} /> Publish to {selected.name} & Generate QR
+                  </button>
+                </form>
+
+                {latestQR && (
+                  <div className="bento-card p-6 flex flex-wrap items-center justify-between gap-4 border-2 border-emeraldBg">
+                    <div className="flex items-center gap-4">
+                      <div className="p-2 bg-white rounded-xl border border-line">
+                        <QRCodeCanvas value={latestQR.id} size={96} />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-emeraldBg">Ready to Print Sticker</div>
+                        <div className="font-extrabold text-lg text-ink">{latestQR.name}</div>
+                        <div className="text-xs font-mono text-slate-500">{latestQR.id}</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="btn-indigo !min-h-[42px] text-xs"
+                    >
+                      <Printer size={16} /> Print Sticker
+                    </button>
+                  </div>
+                )}
+
+                <div className="bento-card p-6 space-y-3">
+                  <div className="flex items-center gap-2 font-extrabold text-indigoBg">
+                    <Pill size={18} />
+                    <h3>Active Medicines for {selected.name} ({meds.length})</h3>
+                  </div>
+                  {meds.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-3">No medicines assigned to this patient yet.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {meds.map(m => (
+                        <div key={m.id} className="p-3.5 rounded-xl bg-alabaster border border-line space-y-1">
+                          <div className="font-bold text-sm text-ink">{m.name}</div>
+                          <div className="text-xs text-slate-500">{m.dose} • {m.food} food • Stock: {m.stock}</div>
+                          <div className="text-[11px] font-mono text-slate-400">{m.id}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
-        </section>
-
-        {sel && (
-          <section className="surface-card p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h2 className="text-lg font-extrabold text-slate-900">QR Sticker Preview</h2>
-              <select
-                className="sm:w-56"
-                value={sel.id}
-                onChange={e => setSel(getMeds().find(m => m.id === e.target.value))}
-              >
-                {getMeds().map(m => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div id="sticker" className="w-64 border-2 border-slate-900 rounded-2xl p-5 bg-white text-center mx-auto space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">ChitraRx</div>
-              <div className="text-4xl leading-none" style={{ color: TAGS[sel.tag].color }} aria-hidden="true">
-                {TAGS[sel.tag].symbol}
-              </div>
-              <QRCodeSVG value={sel.id} size={156} className="mx-auto my-2" />
-              <div className="font-extrabold text-lg text-slate-900 leading-tight">{sel.name}</div>
-              <div className="text-xs font-semibold text-slate-700">
-                {sel.dose} • {sel.food === 'after' ? 'After food' : 'Before food'}
-              </div>
-              <p className="text-[11px] font-mono text-slate-500 pt-1">{sel.id}</p>
-            </div>
-            <div className="flex flex-wrap gap-3 justify-center">
-              <PrimaryButton onClick={() => window.print()}>
-                <Printer size={18} aria-hidden="true" /> Print Sticker
-              </PrimaryButton>
-              <Link className="btn-secondary" to={'/patient/' + sel.id}>
-                <Eye size={18} aria-hidden="true" /> Patient View
-              </Link>
-            </div>
-          </section>
-        )}
+        </div>
       </div>
     </Layout>
   )
