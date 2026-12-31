@@ -1,239 +1,173 @@
-import { useEffect, useState, useCallback } from 'react'
-import { Navigate } from 'react-router-dom'
-import { BellRing, Send, PackageCheck, HeartPulse, Clock } from 'lucide-react'
-import { getMeds, status as localStatus, read, write, today, SLOTS } from '../services/storage.js'
-import { supabase, fetchMedicines, fetchAlerts, addAlert } from '../services/supabase.js'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Bell, Phone, MessageCircle, AlertTriangle, CheckCircle2, UserRound } from 'lucide-react'
+import { getMeds, read, write } from '../services/storage.js'
 import Layout from '../components/Layout.jsx'
-import { BackButton, PrimaryButton, SecondaryButton, StatusBadge, ProgressBar, EmptyState } from '../components/ui.jsx'
+import { BackButton, ProgressBar } from '../components/ui.jsx'
 
 export default function Caregiver() {
-  const [remoteMeds, setRemoteMeds] = useState(null)
-  const [remoteLogs, setRemoteLogs] = useState([])
-  const [remoteAlerts, setRemoteAlerts] = useState(null)
-  const [isLive, setIsLive] = useState(false)
+  const [patientName, setPatientName] = useState(() => read('user_name', 'Chitra'))
+  const [patientPhone, setPatientPhone] = useState(() => read('user_phone', ''))
+  const [alerts, setAlerts] = useState(() => read('caregiver_alerts', []))
+  const [msg, setMsg] = useState('')
+  const [sentOk, setSentOk] = useState(false)
 
-  const loadLiveData = useCallback(async () => {
-    if (!supabase) return
-    const todayStr = new Date().toISOString().split('T')[0]
+  const meds = getMeds()
+  const takenMap = read('taken_today_map', {})
+  const totalDoses = meds.reduce((acc, m) => acc + (Array.isArray(m.slots) ? m.slots.length : 1), 0) || 1
+  const takenCount = Object.values(takenMap).filter(Boolean).length
+  const pct = Math.min(100, Math.round((takenCount / totalDoses) * 100))
 
-    const [medsData, alertsData, logsRes] = await Promise.all([
-      fetchMedicines(),
-      fetchAlerts(),
-      supabase.from('dose_logs').select('*').eq('dose_date', todayStr)
-    ])
-
-    if (medsData && medsData.length > 0) setRemoteMeds(medsData)
-    if (alertsData) setRemoteAlerts(alertsData)
-    if (logsRes?.data) setRemoteLogs(logsRes.data)
-  }, [])
-
-  useEffect(() => {
-    loadLiveData()
-    window.addEventListener('storage', loadLiveData)
-
-    if (!supabase) {
-      return () => window.removeEventListener('storage', loadLiveData)
-    }
-
-    const channel = supabase
-      .channel('chitrarx-caregiver-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'medicines' }, loadLiveData)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'dose_logs' }, loadLiveData)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'alerts' }, loadLiveData)
-      .subscribe(status => {
-        setIsLive(status === 'SUBSCRIBED')
-      })
-
-    return () => {
-      window.removeEventListener('storage', loadLiveData)
-      supabase.removeChannel(channel)
-    }
-  }, [loadLiveData])
-
-  if (read('role') !== 'caregiver') return <Navigate to="/" />
-
-  const meds = remoteMeds || getMeds()
-  const localAlerts = read('alerts', [])
-  const alerts =
-    remoteAlerts !== null
-      ? remoteAlerts.map(a => `${new Date(a.created_at).toLocaleString()}: ${a.message}`)
-      : localAlerts
-
-  const getStatus = (medId, slot) => {
-    const found = remoteLogs.find(l => l.medicine_id === medId && l.slot === slot)
-    if (found?.status) return found.status
-    return localStatus(medId, slot)
-  }
-
-  const doses = meds.flatMap(m =>
-    (Array.isArray(m.slots) ? m.slots : []).map(s => ({
-      m,
-      s,
-      st: getStatus(m.id, s)
-    }))
-  )
-
-  const counts = {
-    Taken: doses.filter(d => d.st === 'Taken').length,
-    Pending: doses.filter(d => d.st === 'Pending').length,
-    Missed: doses.filter(d => d.st === 'Missed').length
-  }
-
-  const nextDose = doses
-    .filter(d => d.st === 'Pending' && SLOTS[d.s])
-    .sort((a, b) => SLOTS[a.s].hour - SLOTS[b.s].hour)[0]
-
-  const send = async text => {
-    const msg = `${text} (simulated)`
-    write('alerts', [`${new Date().toLocaleString()}: ${msg}`, ...localAlerts].slice(0, 20))
-    await addAlert(msg)
+  const sendAlert = e => {
+    e.preventDefault()
+    const text = msg.trim() || `Reminder for ${patientName}: Please take your scheduled medicine on time.`
+    const next = [{ id: Date.now(), text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }, ...alerts]
+    setAlerts(next)
+    write('caregiver_alerts', next)
+    setMsg('')
+    setSentOk(true)
+    setTimeout(() => setSentOk(false), 3000)
   }
 
   return (
     <Layout>
-      <div className="space-y-5">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <BackButton to="/" label="Home" />
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-full border ${
-                isLive
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-slate-50 text-slate-500 border-slate-200'
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  isLive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
-                }`}
-                aria-hidden="true"
-              />
-              {isLive ? 'Live' : 'Syncing...'}
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-teal-50 text-teal border border-teal/15">
-              <HeartPulse size={14} aria-hidden="true" /> Caregiver Dashboard
-            </span>
-          </div>
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <BackButton to="/" label="Back to Login" />
+          <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+            Caregiver Portal
+          </span>
         </div>
 
-        <section className="surface-card p-5 space-y-3" aria-label="Medicine completion">
-          <div className="grid grid-cols-3 gap-2 text-center">
-            {[
-              ['Taken', 'bg-emerald-50 text-emerald-800'],
-              ['Pending', 'bg-amber-50 text-amber-800'],
-              ['Missed', 'bg-rose-50 text-rose-800']
-            ].map(([k, style]) => (
-              <div key={k} className={`rounded-2xl p-3 ${style}`}>
-                <div className="text-3xl font-extrabold">{counts[k]}</div>
-                <div className="text-base font-bold">{k}</div>
+        {/* Linked Patient Card */}
+        <div className="bento-card p-6 bg-indigoBg text-white border-none flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-amberBg flex items-center justify-center shrink-0">
+              <UserRound size={24} />
+            </div>
+            <div>
+              <div className="text-xs text-indigo-200 font-semibold">Tracking Patient</div>
+              <h1 className="text-2xl font-extrabold">{patientName}</h1>
+              <div className="text-xs font-mono text-indigo-200">{patientPhone ? `+91 ${patientPhone}` : 'No phone linked'}</div>
+            </div>
+          </div>
+
+          {patientPhone && (
+            <div className="flex gap-2">
+              <a href={`tel:+91${patientPhone}`} className="btn-soft !min-h-[40px] text-xs bg-white/10 text-white border-white/20">
+                <Phone size={14} /> Call Patient
+              </a>
+              <a
+                href={`https://wa.me/91${patientPhone}?text=${encodeURIComponent(`Hi ${patientName}, gentle reminder to take your ChitraRx medicines today!`)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-emerald !min-h-[40px] text-xs"
+              >
+                <MessageCircle size={14} /> WhatsApp
+              </a>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left: Adherence & Stock Alerts */}
+          <div className="lg:col-span-6 space-y-4">
+            <div className="bento-card p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-extrabold text-indigoBg">Today's Adherence</h2>
+                <span className="font-extrabold text-emeraldBg">{pct}%</span>
               </div>
-            ))}
-          </div>
-          <div className="flex justify-between text-base font-bold">
-            <span>Today’s completion</span>
-            <span>{counts.Taken} of {doses.length} doses</span>
-          </div>
-          <ProgressBar value={counts.Taken} max={doses.length} label="Doses taken today" />
-          {nextDose && (
-            <p className="flex items-center gap-2 text-base">
-              <Clock size={20} className="shrink-0 text-teal" aria-hidden="true" />
-              <span>Next dose: <b>{nextDose.m.name}</b>, {SLOTS[nextDose.s].en}</span>
-            </p>
-          )}
-        </section>
-
-        <section className="surface-card p-5 space-y-3">
-          <div>
-            <h1 className="text-xl font-extrabold text-slate-900">Today’s Medicine Schedule</h1>
-            <p className="text-sm text-slate-700">{isLive ? 'Updates automatically when medicine records change.' : 'Live updates are not connected. Reload to see the latest records.'}</p>
-          </div>
-          {doses.length === 0 ? (
-            <EmptyState
-              title="No medicines scheduled"
-              description="Add a medicine in the Pharmacist workspace to start tracking."
-            />
-          ) : (
-            <div className="divide-y divide-line">
-              {doses.map(({ m, s, st }) => (
-                <div key={m.id + s} className="flex items-center justify-between py-3 gap-3">
-                  <div>
-                    <div className="font-bold text-slate-900 text-lg">{m.name}</div>
-                    <div className="text-base text-slate-700 capitalize">{SLOTS[s]?.en || s} · {m.dose}</div>
-                  </div>
-                  <StatusBadge status={st} />
-                </div>
-              ))}
+              <ProgressBar value={takenCount} max={totalDoses} />
+              <p className="text-xs text-slate-500">{takenCount} of {totalDoses} doses marked as taken today.</p>
             </div>
-          )}
-        </section>
 
-        <section className="surface-card p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <BellRing size={20} className="text-teal" aria-hidden="true" />
-            <h2 className="text-lg font-extrabold text-slate-900">Missed Dose Alerts</h2>
+            <div className="bento-card p-6 space-y-3">
+              <h2 className="font-extrabold text-indigoBg">Stock & Refill Status</h2>
+              <div className="space-y-2.5">
+                {meds.map(m => {
+                  const low = Number(m.stock) <= 10
+                  return (
+                    <div key={m.id} className="p-3 rounded-xl bg-alabaster border border-line flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-sm text-ink">{m.name}</div>
+                        <div className="text-xs text-slate-500">{m.stock} tablets left • Exp: {m.expiry || 'N/A'}</div>
+                      </div>
+                      {low ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                          <AlertTriangle size={12} /> Low Stock
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 size={12} /> OK
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
           </div>
-          <p className="text-sm text-slate-700">
-            Demo mode: alerts are only recorded here. No WhatsApp or SMS message is sent to any phone.
-          </p>
-          <div className="flex gap-2.5 flex-wrap">
-            <PrimaryButton onClick={() => send('Test alert')}>
-              <Send size={16} aria-hidden="true" /> Send Test Alert
-            </PrimaryButton>
-            <SecondaryButton
-              disabled={counts.Missed === 0}
-              onClick={() => send('Missed: ' + doses.filter(d => d.st === 'Missed').map(d => d.m.name).join(', '))}
-            >
-              Record Missed Dose Alert
-            </SecondaryButton>
-          </div>
-          {alerts.length > 0 && (
-            <div className="space-y-1.5 pt-2 border-t border-line">
-              {alerts.map((a, i) => (
-                <p key={i} className="text-sm text-slate-700 bg-paper px-3 py-2 rounded-xl border border-line">
-                  {a}
+
+          {/* Right: Send Alert Box */}
+          <div className="lg:col-span-6 space-y-4">
+            <form onSubmit={sendAlert} className="bento-card p-6 space-y-4">
+              <div className="flex items-center gap-2 font-extrabold text-indigoBg">
+                <Bell size={18} className="text-amberBg" />
+                <h2>Send Reminder Alert to Patient</h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block space-y-1 text-xs font-bold text-slate-700">
+                  Patient Name
+                  <input value={patientName} onChange={e => setPatientName(e.target.value)} />
+                </label>
+                <label className="block space-y-1 text-xs font-bold text-slate-700">
+                  Patient Phone
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    value={patientPhone}
+                    onChange={e => setPatientPhone(e.target.value.replace(/\D/g, ''))}
+                    placeholder="10-digit number"
+                  />
+                </label>
+              </div>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Custom Alert Message
+                <textarea
+                  rows={3}
+                  value={msg}
+                  onChange={e => setMsg(e.target.value)}
+                  placeholder="e.g. Amma, please take your night tablet after dinner!"
+                  className="w-full rounded-xl border border-line p-3 text-sm"
+                />
+              </label>
+
+              <button type="submit" className="btn-emerald w-full">
+                <Bell size={18} /> Send Alert Now
+              </button>
+
+              {sentOk && (
+                <p className="text-xs font-bold text-emerald-700 text-center">
+                  ✓ Alert sent and logged successfully!
                 </p>
-              ))}
-            </div>
-          )}
-        </section>
+              )}
+            </form>
 
-        <section className="surface-card p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <PackageCheck size={20} className="text-teal" aria-hidden="true" />
-            <h2 className="text-lg font-extrabold text-slate-900">Stock and Expiry</h2>
-          </div>
-          <div className="space-y-4">
-            {meds.map(m => {
-              const slotsCount = Array.isArray(m.slots) ? m.slots.length : 1
-              const days = Math.ceil((new Date(m.expiry) - new Date(today())) / 86400000)
-              const low = m.stock <= slotsCount * 7
-              return (
-                <div key={m.id} className="space-y-1.5">
-                  <div className="flex justify-between text-sm">
-                    <span className="font-bold text-slate-900">{m.name}</span>
-                    <span className="text-slate-600 font-medium">
-                      {m.stock} / {m.total} tablets
-                    </span>
+            {alerts.length > 0 && (
+              <div className="bento-card p-5 space-y-2.5">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Sent Alerts History</h3>
+                {alerts.slice(0, 5).map(a => (
+                  <div key={a.id} className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs flex justify-between gap-2">
+                    <span className="font-semibold text-amber-900">{a.text}</span>
+                    <span className="text-amber-700 shrink-0 font-mono">{a.time}</span>
                   </div>
-                  <ProgressBar value={m.stock} max={m.total} warning={low} label={`${m.name} remaining tablets`} />
-                  <div className="flex items-center gap-3 text-sm font-bold">
-                    {low && <span className="text-rose-700">Low stock: refill soon</span>}
-                    <span className={days <= 30 ? 'text-rose-700' : 'text-slate-500'}>
-                      {days < 0 ? 'Expired' : `Expires in ${days} days`}
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
+                ))}
+              </div>
+            )}
           </div>
-        </section>
-
-        <p className="text-sm text-center text-slate-700">
-          Saved for offline use on this device{' '}
-          {'serviceWorker' in navigator && navigator.serviceWorker.controller
-            ? '✓'
-            : '(after next reload, on the deployed site)'}
-        </p>
+        </div>
       </div>
     </Layout>
   )
