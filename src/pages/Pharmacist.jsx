@@ -318,7 +318,7 @@ export default function Pharmacist() {
                       <label className="block space-y-1 text-xs font-bold text-slate-700">
                         Expiry
                         <input
-                          placeholder="e.g. 12/2027"
+                          type="month"
                           value={medForm.expiry}
                           onChange={e => setMedForm(m => ({ ...m, expiry: e.target.value }))}
                         />
