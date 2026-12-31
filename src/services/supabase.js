@@ -3,118 +3,76 @@ import { createClient } from '@supabase/supabase-js'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-export const supabase =
-  supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey)
-    : null
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
-console.log('Supabase connected:', Boolean(supabaseUrl && supabaseAnonKey))
+// --- Existing Medicine Helpers ---
 
-// 1. Medicines fetch pannuradhuku
 export async function fetchMedicines() {
-  if (!supabase) return []
   const { data, error } = await supabase
     .from('medicines')
     .select('*')
     .order('created_at', { ascending: false })
-  if (error) {
-    console.error('Error fetching medicines:', error.message)
-    return []
-  }
-  return data
+  if (error) throw error
+  return data || []
 }
 
-// 2. Oru puthu medicine add pannuradhuku (Pharmacist)
-export async function addMedicine(med) {
-  if (!supabase) {
-    console.error('Supabase client is not initialized. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.')
-    return null
-  }
+export async function upsertMedicine(med) {
   const { data, error } = await supabase
     .from('medicines')
-    .insert([med])
+    .upsert(med, { onConflict: 'id' })
     .select()
     .single()
-  if (error) {
-    console.error('Error adding medicine:', error.message)
-    return null
-  }
-  console.log('Medicine saved to Supabase:', data)
+  if (error) throw error
   return data
 }
 
-// 3. Dose taken log pannuradhuku (Patient)
-export async function logDose(medicineId, slot, status = 'Taken') {
-  if (!supabase) return null
-  const today = new Date().toISOString().split('T')[0]
+// --- Multi-Patient Helpers ---
+
+export async function upsertPatient(patient) {
   const { data, error } = await supabase
-    .from('dose_logs')
-    .upsert(
-      { medicine_id: medicineId, slot, dose_date: today, status },
-      { onConflict: 'medicine_id,slot,dose_date' }
-    )
+    .from('patients')
+    .upsert(patient, { onConflict: 'phone' })
     .select()
-  if (error) {
-    console.error('Error logging dose:', error.message)
-    return null
-  }
+    .single()
+  if (error) throw error
   return data
 }
 
-// 4. Stock auto-decrease pannuradhuku (Patient takes a dose)
-export async function decrementStock(medicineId) {
-  if (!supabase) return null
-  const { data: current, error: fetchError } = await supabase
-    .from('medicines')
-    .select('stock')
-    .eq('id', medicineId)
-    .single()
+export async function fetchAllPatients() {
+  const { data, error } = await supabase
+    .from('patients')
+    .select('*')
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data || []
+}
 
-  if (fetchError || !current) {
-    console.error('Error fetching stock:', fetchError?.message)
-    return null
-  }
-
-  const nextStock = Math.max(0, Number(current.stock) - 1)
+export async function fetchMedicinesByPhone(phone) {
   const { data, error } = await supabase
     .from('medicines')
-    .update({ stock: nextStock })
-    .eq('id', medicineId)
+    .select('*')
+    .eq('patient_phone', phone)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data || []
+}
+
+export async function sendAlertToDb(patientPhone, message) {
+  const { data, error } = await supabase
+    .from('alerts')
+    .insert({ patient_phone: patientPhone, message })
     .select()
     .single()
-
-  if (error) {
-    console.error('Error updating stock:', error.message)
-    return null
-  }
+  if (error) throw error
   return data
 }
 
-// 5. Alerts fetch & add pannuradhuku (Caregiver)
-export async function fetchAlerts() {
-  if (!supabase) return []
+export async function fetchAlertsByPhone(phone) {
   const { data, error } = await supabase
     .from('alerts')
     .select('*')
+    .eq('patient_phone', phone)
     .order('created_at', { ascending: false })
-    .limit(20)
-  if (error) {
-    console.error('Error fetching alerts:', error.message)
-    return []
-  }
-  return data
-}
-
-export async function addAlert(message) {
-  if (!supabase) return null
-  const { data, error } = await supabase
-    .from('alerts')
-    .insert([{ message }])
-    .select()
-    .single()
-  if (error) {
-    console.error('Error adding alert:', error.message)
-    return null
-  }
-  return data
+  if (error) throw error
+  return data || []
 }
