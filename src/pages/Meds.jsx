@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Pill, Eye } from 'lucide-react'
 import { getMeds, addMed, SLOTS, TAGS } from '../services/storage.js'
-import { saveMedicine } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 
 const EMPTY = { name: '', dose: '1 tablet', route: 'By mouth', food: 'after', slots: ['morning'], tag: 0, stock: 30, expiry: '2027-12-31' }
@@ -12,18 +11,15 @@ export default function Meds() {
   const [showForm, setShowForm] = useState(false)
   const [f, setF] = useState(EMPTY)
 
-  const handleAdd = async e => {
+  const handleAdd = e => {
     e.preventDefault()
     if (!f.name.trim()) return
-    const created = addMed({
+    addMed({
       ...f,
       id: `chitra-rx-${crypto.randomUUID().slice(0, 8)}`,
       stock: Number(f.stock),
       total: Number(f.stock)
     })
-    if (typeof saveMedicine === 'function') {
-      await saveMedicine(created).catch(() => {})
-    }
     setMeds(getMeds())
     setF(EMPTY)
     setShowForm(false)
