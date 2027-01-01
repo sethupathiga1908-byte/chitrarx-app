@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import jsQR from 'jsqr'
 import {
   Phone,
-  Stethoscope,
-  FlaskConical,
-  Users,
   Pill,
   ArrowRight,
   Sunrise,
@@ -19,6 +16,7 @@ import {
 } from 'lucide-react'
 import { read, write, getMeds } from '../services/storage.js'
 import { fetchMedicines } from '../services/supabase.js'
+import { RoleArt } from '../components/art.jsx'
 import Layout from '../components/Layout.jsx'
 import { BackButton } from '../components/ui.jsx'
 
@@ -115,9 +113,7 @@ export function Home() {
                     : 'border-line bg-white hover:border-indigoBg/30'
                 }`}
               >
-                <div className="w-12 h-12 rounded-2xl bg-emeraldBg text-white flex items-center justify-center shrink-0">
-                  <Stethoscope size={24} aria-hidden="true" />
-                </div>
+                <RoleArt role="patient" />
                 <div className="min-w-0 flex-1">
                   <div className="font-extrabold text-ink text-base">Patient</div>
                   <div className="text-xs text-slate-600">Manage My Treatment & Voice Guide</div>
@@ -136,9 +132,7 @@ export function Home() {
                     : 'border-line bg-white hover:border-indigoBg/30'
                 }`}
               >
-                <div className="w-12 h-12 rounded-2xl bg-indigoBg text-white flex items-center justify-center shrink-0">
-                  <FlaskConical size={24} aria-hidden="true" />
-                </div>
+                <RoleArt role="pharmacist" />
                 <div className="min-w-0 flex-1">
                   <div className="font-extrabold text-ink text-base">Pharmacist</div>
                   <div className="text-xs text-slate-600">Dispense, Verify & Print QR Stickers</div>
@@ -157,9 +151,7 @@ export function Home() {
                     : 'border-line bg-white hover:border-indigoBg/30'
                 }`}
               >
-                <div className="w-12 h-12 rounded-2xl bg-amberBg text-white flex items-center justify-center shrink-0">
-                  <Users size={24} aria-hidden="true" />
-                </div>
+                <RoleArt role="caregiver" />
                 <div className="min-w-0 flex-1">
                   <div className="font-extrabold text-ink text-base">Caregiver</div>
                   <div className="text-xs text-slate-600">Track Loved Ones & Send Alerts</div>
@@ -170,6 +162,10 @@ export function Home() {
               </button>
             </div>
           </div>
+
+          <Link to="/scan" className="btn-soft w-full !bg-white border border-slate-200">
+            <QrCode size={18} /> Scan Rx QR Code
+          </Link>
 
           <button type="submit" className="btn-emerald w-full text-base">
             <span>Login & Continue as {role.charAt(0).toUpperCase() + role.slice(1)}</span>
@@ -381,6 +377,9 @@ export function Scan() {
               className={`w-full max-h-[300px] object-cover ${scanning ? 'block' : 'hidden'}`}
             />
             <canvas ref={canvasRef} className="hidden" />
+            {['top-3 left-3 border-t-4 border-l-4', 'top-3 right-3 border-t-4 border-r-4', 'bottom-3 left-3 border-b-4 border-l-4', 'bottom-3 right-3 border-b-4 border-r-4'].map(c => (
+              <span key={c} className={`absolute w-8 h-8 rounded-sm border-emeraldBg pointer-events-none ${c}`} />
+            ))}
             {!scanning && (
               <div className="text-center p-6 space-y-3">
                 <Camera size={36} className="text-slate-400 mx-auto" />
