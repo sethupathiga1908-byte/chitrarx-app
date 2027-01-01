@@ -10,7 +10,7 @@ import {
   Pill
 } from 'lucide-react'
 import { read, getMeds, status } from '../services/storage.js'
-import { fetchAlertsByPhone, sendAlert } from '../services/supabase.js'
+import { fetchAlertsByPhone, sendAlertToDb } from '../services/supabase.js'
 import { RoleArt } from '../components/art.jsx'
 import Layout from '../components/Layout.jsx'
 import { BackButton, ProgressRing } from '../components/ui.jsx'
@@ -52,10 +52,10 @@ export default function Caregiver() {
     setSending(true)
     setFeedback('')
     try {
-      const saved = await sendAlert({ patient_phone: patientPhone, message: clean })
+      const saved = await sendAlertToDb(patientPhone, clean)
       setAlerts(prev => [saved || { id: Date.now(), message: clean }, ...prev])
       setMessage('')
-      setFeedback('✓ Reminder sent to patient dashboard!')
+      setFeedback('✓ Reminder alert sent live to patient Dashboard!')
     } catch {
       setAlerts(prev => [{ id: Date.now(), message: clean }, ...prev])
       setMessage('')
