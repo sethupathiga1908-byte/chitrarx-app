@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -11,7 +12,7 @@
 
   body {
     @apply bg-alabaster text-ink antialiased;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Tamil', sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Tamil', sans-serif;
   }
 
   :focus-visible {
@@ -25,7 +26,7 @@
 
 @layer components {
   .bento-card {
-    @apply bg-white rounded-3xl border border-line shadow-bento;
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-sm;
   }
 
   .btn-emerald {
