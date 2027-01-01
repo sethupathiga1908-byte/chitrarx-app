@@ -16,24 +16,24 @@ import { getMeds, read, write } from '../services/storage.js'
 import { fetchMedicinesByPhone, fetchAlertsByPhone } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 import { ProgressRing, StatusBadge, PillArt } from '../components/ui.jsx'
- 
+
 const SLOT_META = {
   morning: { label: 'Morning', time: '8:00 AM', Icon: Sunrise, bg: 'bg-amber-50', color: 'text-amber-600' },
   noon: { label: 'Afternoon', time: '1:00 PM', Icon: Sun, bg: 'bg-sky-50', color: 'text-sky-600' },
   night: { label: 'Night', time: '9:00 PM', Icon: Moon, bg: 'bg-indigo-50', color: 'text-indigo-600' }
 }
- 
+
 export default function Dashboard() {
   const userName = read('user_name', 'Patient')
   const userPhone = read('user_phone', '')
   const [pharmPhone, setPharmPhone] = useState(() => read('pharmacist_phone', ''))
   const [editingPharm, setEditingPharm] = useState(false)
- 
+
   const [meds, setMeds] = useState(() => getMeds())
   const [alerts, setAlerts] = useState([])
   const [synced, setSynced] = useState(false)
   const [takenMap, setTakenMap] = useState(() => read('taken_today_map', {}))
- 
+
   useEffect(() => {
     if (!userPhone) return
     fetchMedicinesByPhone(userPhone)
@@ -44,12 +44,12 @@ export default function Dashboard() {
         }
       })
       .catch(() => {})
- 
+
     fetchAlertsByPhone(userPhone)
       .then(list => setAlerts(list.slice(0, 3)))
       .catch(() => {})
   }, [userPhone])
- 
+
   const doseCards = meds.flatMap(m =>
     (Array.isArray(m.slots) ? m.slots : ['morning']).map(slot => ({
       key: `${m.id}_${slot}`,
@@ -58,22 +58,22 @@ export default function Dashboard() {
       meta: SLOT_META[slot] || SLOT_META.morning
     }))
   )
- 
+
   const takenCount = doseCards.filter(d => takenMap[d.key]).length
   const totalCount = doseCards.length || 1
- 
+
   const markTaken = key => {
     const next = { ...takenMap, [key]: true }
     setTakenMap(next)
     write('taken_today_map', next)
   }
- 
+
   const savePharm = e => {
     e.preventDefault()
     write('pharmacist_phone', pharmPhone.trim())
     setEditingPharm(false)
   }
- 
+
   return (
     <Layout>
       <div className="space-y-6">
@@ -100,14 +100,14 @@ export default function Dashboard() {
             <Link to="/" className="btn-soft !bg-transparent !text-indigo-200">Back to Login</Link>
           </div>
         </div>
- 
+
         {/* Role tabs */}
         <nav className="grid grid-cols-3 gap-1 rounded-full bg-slate-200/70 p-1 text-center text-sm font-bold">
           <span className="rounded-full bg-emeraldBg text-white py-2">Patient</span>
           <Link to="/pharmacist" className="py-2 text-slate-600">Pharmacist</Link>
           <Link to="/caregiver" className="py-2 text-slate-600">Caregiver</Link>
         </nav>
- 
+
         {/* 5-day strip, today in the middle (display only) */}
         <div className="grid grid-cols-5 gap-2 text-center">
           {[-2, -1, 0, 1, 2].map(n => {
@@ -121,7 +121,7 @@ export default function Dashboard() {
             )
           })}
         </div>
- 
+
         {/* Live Caregiver Alerts Banner */}
         {alerts.length > 0 && (
           <div className="bento-card p-4 bg-amber-50 border-amber-200 space-y-2">
@@ -135,7 +135,7 @@ export default function Dashboard() {
             ))}
           </div>
         )}
- 
+
         {/* Bento Grid: Adherence + Pharmacist Doubt + Daily Schedule */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Column */}
@@ -152,7 +152,7 @@ export default function Dashboard() {
               </div>
               <ProgressRing value={takenCount} max={totalCount} size={108} label="Today" />
             </div>
- 
+
             <div className="bento-card p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-extrabold text-indigoBg">
@@ -167,7 +167,7 @@ export default function Dashboard() {
                   {editingPharm ? 'Cancel' : pharmPhone ? 'Edit' : 'Add Number'}
                 </button>
               </div>
- 
+
               {editingPharm ? (
                 <form onSubmit={savePharm} className="flex gap-2">
                   <input
@@ -206,7 +206,7 @@ export default function Dashboard() {
               )}
             </div>
           </div>
- 
+
           {/* Right Column: Daily Medication Schedule */}
           <div className="lg:col-span-8 space-y-4">
             <h2 className="text-lg font-extrabold text-indigoBg">Daily Medication Schedule</h2>
@@ -226,7 +226,7 @@ export default function Dashboard() {
                         <div className="text-[11px] text-slate-500">{meta.time}</div>
                       </div>
                     </div>
- 
+
                     {items.length === 0 ? (
                       <p className="text-xs text-slate-400 py-4 text-center">No doses scheduled</p>
                     ) : (
@@ -273,7 +273,4 @@ export default function Dashboard() {
       </Link>
     </Layout>
   )
-}
-export function PillArt({ med }) {
-  ...
 }
