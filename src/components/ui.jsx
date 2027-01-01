@@ -150,7 +150,7 @@ export function StatusBadge({ status }) {
   return (
     <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${cls}`}>
       <Icon size={13} aria-hidden="true" />
-      {status}
+      {status === 'Pending' ? 'Upcoming' : status}
     </span>
   )
 }
@@ -196,19 +196,17 @@ export function ProgressBar({ value = 0, max = 100, className = '' }) {
     </div>
   )
 }
+// Picks an illustration from the medicine's name and dose text
 export function PillArt({ med }) {
-  const name = (med?.name || '').toLowerCase()
-  const isLiquid = name.includes('syrup') || name.includes('ml') || name.includes('drop')
-  const bg = isLiquid
-    ? 'bg-sky-100 text-sky-700 border-sky-200'
-    : 'bg-emerald-100 text-emerald-700 border-emerald-200'
-
+  const text = `${med.name} ${med.dose}`.toLowerCase()
+  const kind = /syrup|\bml\b/.test(text) ? 'syrup' : /capsule|\bcap\b/.test(text) ? 'capsule' : 'tablet'
   return (
-    <div
-      className={`w-9 h-9 shrink-0 rounded-xl border flex items-center justify-center font-extrabold text-xs ${bg}`}
-      aria-hidden="true"
-    >
-      {isLiquid ? '💧' : '💊'}
-    </div>
+    <span className="w-11 h-11 shrink-0 rounded-full bg-indigo-50 flex items-center justify-center">
+      <svg width="30" height="30" viewBox="0 0 32 32" role="img" aria-label={kind}>
+        {kind === 'syrup' && (<><rect x="12" y="3" width="8" height="5" rx="1" fill="#1E1B4B" /><rect x="8" y="8" width="16" height="21" rx="4" fill="#B45309" /><rect x="10" y="15" width="12" height="8" rx="1" fill="#fff" /></>)}
+        {kind === 'capsule' && (<g transform="rotate(45 16 16)"><rect x="10" y="3" width="12" height="26" rx="6" fill="#E2E8F0" /><path d="M10 16V9a6 6 0 0 1 12 0v7z" fill="#3B82F6" /></g>)}
+        {kind === 'tablet' && (<><circle cx="16" cy="16" r="11" fill="#fff" stroke="#10B981" strokeWidth="2.5" /><path d="M9 23 23 9" stroke="#10B981" strokeWidth="2.5" /></>)}
+      </svg>
+    </span>
   )
 }
