@@ -17,6 +17,7 @@ import {
   fetchMedicinesByPhone,
   upsertMedicine
 } from '../services/supabase.js'
+import { RoleArt } from '../components/art.jsx'
 import Layout from '../components/Layout.jsx'
 import { BackButton } from '../components/ui.jsx'
 
@@ -145,6 +146,18 @@ export default function Pharmacist() {
           <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigoBg border border-indigo-200">
             Pharmacist Rx Studio
           </span>
+        </div>
+
+        <h1 className="text-2xl font-extrabold text-ink">ChitraRx Pharmacist Portal</h1>
+
+        <div className="bento-card p-5 flex items-center gap-4">
+          <RoleArt role="patient" />
+          <div className="flex-1 space-y-2">
+            <h2 className="font-extrabold text-ink">Add Patient</h2>
+            <button type="button" onClick={() => setShowAddPatient(true)} className="btn-emerald w-full sm:w-auto">
+              <UserPlus size={16} /> Add New Patient
+            </button>
+          </div>
         </div>
 
         {msg && (
