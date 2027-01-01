@@ -5,7 +5,8 @@ import {
   Pill,
   Bell,
   ShieldCheck,
-  User
+  User,
+  MessageCircle
 } from 'lucide-react'
 
 const navItems = [
@@ -14,8 +15,11 @@ const navItems = [
   { to: '/meds', label: 'Meds', Icon: Pill },
   { to: '/caregiver', label: 'Alerts', Icon: Bell },
   { to: '/pharmacist', label: 'Rx Studio', Icon: ShieldCheck },
+  { to: '/chat', label: 'Chat', Icon: MessageCircle },
   { to: '/profile', label: 'Profile', Icon: User }
 ]
+
+const mobileItems = navItems.filter(i => !["/caregiver", "/pharmacist"].includes(i.to))
 
 export default function Layout({ children, showNav = true }) {
   return (
@@ -68,14 +72,14 @@ export default function Layout({ children, showNav = true }) {
       {/* Mobile Bottom Nav Bar */}
       {showNav && (
         <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line shadow-lg">
-          <div className="grid grid-cols-6 h-16">
-            {navItems.map(({ to, label, Icon }) => (
+          <div className="grid grid-cols-5 h-16 pb-[env(safe-area-inset-bottom)]">
+            {mobileItems.map(({ to, label, Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-colors ${
-                    isActive ? 'text-emeraldBg' : 'text-slate-500'
+                  `relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-colors ${
+                    isActive ? 'text-indigoBg before:absolute before:top-0 before:h-1 before:w-8 before:rounded-b-full before:bg-emeraldBg' : 'text-slate-500'
                   }`
                 }
               >
