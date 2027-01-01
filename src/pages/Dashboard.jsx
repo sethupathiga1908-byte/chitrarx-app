@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Bell
 } from 'lucide-react'
-import { getMeds, read, write } from '../services/storage.js'
+import { getMeds, read, write, take, status } from '../services/storage.js'
 import { fetchMedicinesByPhone, fetchAlertsByPhone } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 import { ProgressRing, StatusBadge, PillArt } from '../components/ui.jsx'
@@ -32,13 +32,15 @@ export default function Dashboard() {
   const [meds, setMeds] = useState(() => getMeds())
   const [alerts, setAlerts] = useState([])
   const [synced, setSynced] = useState(false)
-  const [takenMap, setTakenMap] = useState(() => read('taken_today_map', {}))
 
   useEffect(() => {
     if (!userPhone) return
     fetchMedicinesByPhone(userPhone)
       .then(list => {
         if (list.length > 0) {
+          // Keep local-only medicines, and save cloud ones so take() and Meds page can see them
+          const localOnly = getMeds().filter(m => !list.some(x => x.id === m.id))
+          write('meds', [...list, ...localOnly])
           setMeds(list)
           setSynced(true)
         }
@@ -59,13 +61,12 @@ export default function Dashboard() {
     }))
   )
 
-  const takenCount = doseCards.filter(d => takenMap[d.key]).length
+  const takenCount = doseCards.filter(d => status(d.med.id, d.slot) === 'Taken').length
   const totalCount = doseCards.length || 1
 
-  const markTaken = key => {
-    const next = { ...takenMap, [key]: true }
-    setTakenMap(next)
-    write('taken_today_map', next)
+  const markTaken = (medId, slot) => {
+    take(medId, slot)
+    setMeds(prev => prev.map(m => (m.id === medId ? { ...m, stock: Math.max(0, m.stock - 1) } : m)))
   }
 
   const savePharm = e => {
@@ -108,7 +109,7 @@ export default function Dashboard() {
           <Link to="/caregiver" className="py-2 text-slate-600">Caregiver</Link>
         </nav>
 
-        {/* 5-day strip, today in the middle (display only) */}
+        {/* 5-day strip, today in the middle */}
         <div className="grid grid-cols-5 gap-2 text-center">
           {[-2, -1, 0, 1, 2].map(n => {
             const d = new Date()
@@ -146,9 +147,6 @@ export default function Dashboard() {
                 <p className="text-xs text-slate-500 mt-1">
                   {takenCount} of {doseCards.length} doses taken today
                 </p>
-                <div className="mt-3 text-xs font-bold text-emeraldBg">
-                  ● Adherence Streak: 12 Days
-                </div>
               </div>
               <ProgressRing value={takenCount} max={totalCount} size={108} label="Today" />
             </div>
@@ -231,8 +229,8 @@ export default function Dashboard() {
                       <p className="text-xs text-slate-400 py-4 text-center">No doses scheduled</p>
                     ) : (
                       <div className="space-y-3">
-                        {items.map(({ key, med }) => {
-                          const isTaken = Boolean(takenMap[key])
+                        {items.map(({ key, med, slot }) => {
+                          const isTaken = status(med.id, slot) === 'Taken'
                           return (
                             <div key={key} className="p-3 rounded-xl bg-alabaster border border-line space-y-2">
                               <div className="flex flex-wrap items-center gap-2">
@@ -246,7 +244,7 @@ export default function Dashboard() {
                               {!isTaken ? (
                                 <button
                                   type="button"
-                                  onClick={() => markTaken(key)}
+                                  onClick={() => markTaken(med.id, slot)}
                                   className="btn-emerald w-full !min-h-[44px] text-xs"
                                 >
                                   <CheckCircle2 size={14} /> Mark as Taken
@@ -268,7 +266,11 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
-      <Link to="/meds" aria-label="Add medicine" className="md:hidden fixed right-4 bottom-20 z-40 w-14 h-14 rounded-full bg-emeraldBg text-white shadow-lg flex items-center justify-center">
+      <Link
+        to="/meds"
+        aria-label="Add medicine"
+        className="md:hidden fixed right-4 bottom-20 z-40 w-14 h-14 rounded-full bg-emeraldBg text-white shadow-lg flex items-center justify-center"
+      >
         <Plus size={26} />
       </Link>
     </Layout>

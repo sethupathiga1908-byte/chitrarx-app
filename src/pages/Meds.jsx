@@ -1,143 +1,74 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Plus, Pill, Eye, Calendar, Utensils } from 'lucide-react'
-import { getMeds, addMed, SLOTS, TAGS } from '../services/storage.js'
-import Layout from '../components/Layout.jsx'
-import { BackButton } from '../components/ui.jsx'
+import { read } from '../services/storage.js'
+import { PillArt } from '../components/ui.jsx'
 
-const EMPTY = { name: '', dose: '1 tablet', route: 'By mouth', food: 'after', slots: ['morning'], tag: 0, stock: 30, expiry: '2027-12-31' }
-
-export default function Meds() {
-  const [meds, setMeds] = useState(() => getMeds())
-  const [showForm, setShowForm] = useState(false)
-  const [f, setF] = useState(EMPTY)
-
-  const handleAdd = e => {
-    e.preventDefault()
-    if (!f.name.trim()) return
-    addMed({
-      ...f,
-      id: `chitra-rx-${crypto.randomUUID().slice(0, 8)}`,
-      stock: Number(f.stock),
-      total: Number(f.stock)
-    })
-    setMeds(getMeds())
-    setF(EMPTY)
-    setShowForm(false)
-  }
+export default function MedsStats({ meds = [] }) {
+  const log = read('log', {})
+  const days = [6, 5, 4, 3, 2, 1, 0].map(n => {
+    const d = new Date()
+    d.setDate(d.getDate() - n)
+    const key = d.toLocaleDateString('en-CA')
+    const doses = meds.flatMap(m => (Array.isArray(m.slots) ? m.slots : ['morning']).map(s => `${key}|${m.id}|${s}`))
+    const taken = doses.filter(k => log[k]).length
+    return {
+      label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+      taken,
+      total: doses.length,
+      pct: doses.length ? Math.round((taken / doses.length) * 100) : 0
+    }
+  })
+  const total = days.reduce((a, d) => a + d.total, 0)
+  const week = total ? Math.round((days.reduce((a, d) => a + d.taken, 0) / total) * 100) : 0
+  const points = days.map((d, i) => `${20 + i * 45},${90 - d.pct * 0.8}`).join(' ')
+  const phone = read('pharmacist_phone', '')
 
   return (
-    <Layout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <BackButton to="/home" label="Back to Home" />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-extrabold text-indigoBg">Medications</h1>
-            <p className="text-sm text-slate-500">{meds.length} active prescriptions saved.</p>
+    <div className="space-y-4">
+      <div className="bento-card p-5 space-y-4">
+        <h2 className="font-extrabold text-ink">Weekly Adherence</h2>
+        <div className="flex items-center gap-4">
+          <div
+            className="w-24 h-24 rounded-full p-2 shrink-0"
+            style={{ background: `conic-gradient(#10B981 ${week * 3.6}deg, #E2E8F0 0)` }}
+          >
+            <div className="w-full h-full rounded-full bg-white flex items-center justify-center text-xl font-extrabold text-emeraldBg">
+              {week}%
+            </div>
           </div>
-          <button type="button" onClick={() => setShowForm(s => !s)} className="btn-emerald">
-            <Plus size={18} aria-hidden="true" />
-            {showForm ? 'Close Form' : 'Add Medication'}
-          </button>
+          <p className="text-sm text-slate-500">Last 7 days, from doses marked on this device</p>
         </div>
-
-        {showForm && (
-          <form onSubmit={handleAdd} className="bento-card p-6 space-y-4">
-            <h2 className="text-lg font-extrabold text-ink">New Medication</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="space-y-1 text-xs font-bold text-slate-700">
-                Medicine Name *
-                <input required value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="e.g. Metformin 500mg" />
-              </label>
-              <label className="space-y-1 text-xs font-bold text-slate-700">
-                Dosage *
-                <input required value={f.dose} onChange={e => setF({ ...f, dose: e.target.value })} placeholder="e.g. 1 tablet" />
-              </label>
-              <label className="space-y-1 text-xs font-bold text-slate-700">
-                Food Instruction
-                <select value={f.food} onChange={e => setF({ ...f, food: e.target.value })}>
-                  <option value="after">After food (உணவுக்கு பின்)</option>
-                  <option value="before">Before food (உணவுக்கு முன்)</option>
-                </select>
-              </label>
-              <label className="space-y-1 text-xs font-bold text-slate-700">
-                Stock Count
-                <input type="number" min="1" value={f.stock} onChange={e => setF({ ...f, stock: e.target.value })} />
-              </label>
-              <label className="space-y-1 text-xs font-bold text-slate-700">
-                Expiry Date *
-                <input type="date" required value={f.expiry} onChange={e => setF({ ...f, expiry: e.target.value })} />
-              </label>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {Object.keys(SLOTS).map(s => (
-                <label key={s} className="flex items-center gap-2 px-3 py-2 rounded-xl border border-line bg-alabaster text-xs font-bold cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={f.slots.includes(s)}
-                    onChange={e =>
-                      setF({
-                        ...f,
-                        slots: e.target.checked ? [...f.slots, s] : f.slots.filter(x => x !== s)
-                      })
-                    }
-                  />
-                  {SLOTS[s].en}
-                </label>
-              ))}
-            </div>
-            <button type="submit" className="btn-indigo">Save Medication</button>
-          </form>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {meds.map(m => (
-            <div key={m.id} className="bento-card p-5 space-y-3">
-              <div className="flex items-start justify-between">
-                <div
-                  className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-3xl leading-none"
-                  style={{ color: TAGS[m.tag]?.color || '#10B981' }}
-                >
-                  {TAGS[m.tag]?.symbol || '●'}
-                </div>
-                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  {m.stock} left
-                </span>
-              </div>
-
-              <div>
-                <h3 className="font-extrabold text-ink text-base">{m.name}</h3>
-                <p className="text-xs text-slate-600 flex items-center gap-1.5 mt-1">
-                  <Pill size={13} className="text-indigoBg" /> {m.dose}
-                </p>
-                <p className="text-xs text-slate-600 flex items-center gap-1.5 mt-0.5">
-                  <Utensils size={13} className="text-amberBg" />
-                  {m.food === 'after' ? 'After food (உணவுக்கு பின்)' : 'Before food (உணவுக்கு முன்)'}
-                </p>
-                <p className="text-xs font-semibold text-slate-500 flex items-center gap-1.5 mt-0.5">
-                  <Calendar size={13} className="text-rose-500" />
-                  Exp: {m.expiry || 'Not set'}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {(Array.isArray(m.slots) ? m.slots : []).map(s => (
-                  <span key={s} className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigoBg">
-                    {SLOTS[s]?.en || s}
-                  </span>
-                ))}
-              </div>
-
-              <Link to={`/patient/${m.id}`} className="btn-soft w-full !min-h-[40px] text-xs">
-                <Eye size={15} /> Open Patient Guide
-              </Link>
-            </div>
+        <svg viewBox="0 0 310 110" className="w-full" role="img" aria-label="Daily adherence for the last 7 days">
+          <polygon points={`20,90 ${points} 290,90`} fill="#10B981" opacity="0.12" />
+          <polyline points={points} fill="none" stroke="#10B981" strokeWidth="3" strokeLinejoin="round" />
+          {days.map((d, i) => (
+            <text key={i} x={20 + i * 45} y="106" fontSize="10" textAnchor="middle" fill="#64748B">
+              {d.label}
+            </text>
           ))}
-        </div>
+        </svg>
       </div>
-    </Layout>
+
+      <h2 className="font-extrabold text-ink">Medication Inventory</h2>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        {meds.map(m => {
+          const stock = Number(m.stock) || 0
+          const slotsCount = Math.max(1, (Array.isArray(m.slots) ? m.slots : ['morning']).length)
+          const left = Math.floor(stock / slotsCount)
+          const fill = Math.min(100, (stock / (m.total || stock || 1)) * 100)
+          return (
+            <div key={m.id} className="bento-card p-4 space-y-2">
+              <PillArt med={m} />
+              <div className="font-bold text-sm text-ink">{m.name}</div>
+              <div className="text-xs text-slate-500">{left} days remaining</div>
+              <div className="h-1.5 rounded-full bg-slate-200">
+                <div className="h-full rounded-full bg-emeraldBg" style={{ width: `${fill}%` }} />
+              </div>
+              {phone && (
+                <a href={`tel:${phone}`} className="btn-soft w-full text-xs">Request Refill</a>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
