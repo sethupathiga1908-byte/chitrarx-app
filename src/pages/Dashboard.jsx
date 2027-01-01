@@ -274,3 +274,19 @@ export default function Dashboard() {
     </Layout>
   )
 }
+export function PillArt({ med }) {
+  const name = (med?.name || '').toLowerCase()
+  const isLiquid = name.includes('syrup') || name.includes('ml') || name.includes('drop')
+  const bg = isLiquid
+    ? 'bg-sky-100 text-sky-700 border-sky-200'
+    : 'bg-emerald-100 text-emerald-700 border-emerald-200'
+
+  return (
+    <div
+      className={`w-9 h-9 shrink-0 rounded-xl border flex items-center justify-center font-extrabold text-xs ${bg}`}
+      aria-hidden="true"
+    >
+      {isLiquid ? '💧' : '💊'}
+    </div>
+  )
+}
