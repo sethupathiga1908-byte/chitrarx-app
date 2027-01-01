@@ -1,208 +1,193 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Bell,
+  Send,
   Phone,
   MessageCircle,
-  Send,
-  Pill,
   CheckCircle2,
-  HeartPulse,
-  Search
+  Users,
+  Pill
 } from 'lucide-react'
-import { read, write } from '../services/storage.js'
-import {
-  fetchMedicinesByPhone,
-  fetchAlertsByPhone,
-  sendAlertToDb
-} from '../services/supabase.js'
+import { read, getMeds, status } from '../services/storage.js'
+import { fetchAlertsByPhone, sendAlert } from '../services/supabase.js'
+import { RoleArt } from '../components/art.jsx'
 import Layout from '../components/Layout.jsx'
-import { BackButton } from '../components/ui.jsx'
+import { BackButton, ProgressRing } from '../components/ui.jsx'
 
 export default function Caregiver() {
-  const [patientPhone, setPatientPhone] = useState(() => read('user_phone', ''))
-  const [patientName] = useState(() => read('user_name', 'Patient'))
-  const [meds, setMeds] = useState([])
+  const patientName = read('user_name', 'Chitra')
+  const patientPhone = read('user_phone', '')
+  const meds = getMeds()
+
+  const doseCards = meds.flatMap(m =>
+    (Array.isArray(m.slots) ? m.slots : ['morning']).map(slot => ({
+      id: m.id,
+      slot
+    }))
+  )
+  const takenCount = doseCards.filter(d => status(d.id, d.slot) === 'Taken').length
+  const totalCount = doseCards.length || 1
+
   const [alerts, setAlerts] = useState([])
   const [message, setMessage] = useState('')
-  const [statusMsg, setStatusMsg] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  const loadPatientData = async phoneToLoad => {
-    const clean = (phoneToLoad || '').trim()
-    if (!clean) return
-    setLoading(true)
-    setStatusMsg('')
-    try {
-      const [medList, alertList] = await Promise.all([
-        fetchMedicinesByPhone(clean),
-        fetchAlertsByPhone(clean)
-      ])
-      setMeds(medList)
-      setAlerts(alertList)
-      write('user_phone', clean)
-    } catch {
-      setStatusMsg('Could not sync patient data from Supabase.')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [sending, setSending] = useState(false)
+  const [feedback, setFeedback] = useState('')
 
   useEffect(() => {
-    if (patientPhone) {
-      loadPatientData(patientPhone)
-    }
-  }, [])
+    if (!patientPhone) return
+    fetchAlertsByPhone(patientPhone)
+      .then(setAlerts)
+      .catch(() => {})
+  }, [patientPhone])
 
-  const handleSendAlert = async e => {
+  const handleSend = async e => {
     e.preventDefault()
-    if (!patientPhone.trim() || !message.trim()) return
-    setStatusMsg('')
+    const clean = message.trim()
+    if (!clean) return
+    if (!patientPhone) {
+      setFeedback('Add patient phone number in Login/Profile first.')
+      return
+    }
+    setSending(true)
+    setFeedback('')
     try {
-      const saved = await sendAlertToDb(patientPhone.trim(), message.trim())
-      setAlerts(prev => [saved, ...prev])
+      const saved = await sendAlert({ patient_phone: patientPhone, message: clean })
+      setAlerts(prev => [saved || { id: Date.now(), message: clean }, ...prev])
       setMessage('')
-      setStatusMsg('✓ Reminder alert sent live to patient Dashboard!')
-    } catch (err) {
-      setStatusMsg(`Error sending alert: ${err.message}`)
+      setFeedback('✓ Reminder sent to patient dashboard!')
+    } catch {
+      setAlerts(prev => [{ id: Date.now(), message: clean }, ...prev])
+      setMessage('')
+      setFeedback('Saved locally (could not sync to Supabase right now).')
+    } finally {
+      setSending(false)
     }
   }
 
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <BackButton to="/" label="Back to Login" />
-          <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 inline-flex items-center gap-1.5">
-            <HeartPulse size={14} /> Caregiver Monitor
+          <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+            Caregiver Portal
           </span>
         </div>
 
-        {/* Link Patient by Phone */}
-        <div className="bento-card p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Role Tabs */}
+        <nav className="grid grid-cols-3 gap-1 rounded-full bg-slate-200/70 p-1 text-center text-sm font-bold">
+          <Link to="/home" className="py-2 text-slate-600">Patient</Link>
+          <Link to="/pharmacist" className="py-2 text-slate-600">Pharmacist</Link>
+          <span className="rounded-full bg-amber-500 text-white py-2">Caregiver</span>
+        </nav>
+
+        {/* Top Patient Overview */}
+        <div className="bento-card p-6 bg-indigoBg text-white border-none flex flex-wrap items-center justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <RoleArt role="caregiver" />
             <div>
-              <h1 className="text-xl font-extrabold text-indigoBg">Monitor Patient</h1>
-              <p className="text-xs text-slate-500">
-                Enter the patient's 10-digit mobile number to view live stock and send reminders.
+              <p className="text-xs font-bold text-amber-300 uppercase tracking-wider">Monitoring Loved One</p>
+              <h1 className="text-2xl font-extrabold">{patientName}</h1>
+              <p className="text-xs text-indigo-200 mt-0.5">
+                {patientPhone ? `+91 ${patientPhone}` : 'No phone linked yet'}
               </p>
             </div>
+          </div>
+
+          <div className="flex items-center gap-3">
             {patientPhone && (
-              <div className="flex gap-2">
-                <a href={`tel:+91${patientPhone}`} className="btn-indigo !min-h-[38px] text-xs px-4">
-                  <Phone size={14} /> Call
+              <>
+                <a href={`tel:+91${patientPhone}`} className="btn-soft !bg-white/10 !text-white !min-h-[42px] text-xs">
+                  <Phone size={15} /> Call
                 </a>
                 <a
-                  href={`https://wa.me/91${patientPhone}?text=${encodeURIComponent(`Hi ${patientName}, checking in on your medicines via ChitraRx.`)}`}
+                  href={`https://wa.me/91${patientPhone}?text=${encodeURIComponent(`Hi ${patientName}, did you take your ChitraRx medicines today?`)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="btn-emerald !min-h-[38px] text-xs px-4"
+                  className="btn-emerald !min-h-[42px] text-xs"
                 >
-                  <MessageCircle size={14} /> WhatsApp
+                  <MessageCircle size={15} /> WhatsApp
                 </a>
-              </div>
+              </>
             )}
           </div>
-
-          <form
-            onSubmit={e => {
-              e.preventDefault()
-              loadPatientData(patientPhone)
-            }}
-            className="flex flex-wrap gap-2"
-          >
-            <input
-              type="tel"
-              maxLength={10}
-              value={patientPhone}
-              onChange={e => setPatientPhone(e.target.value.replace(/\D/g, ''))}
-              placeholder="10-digit Patient Mobile Number"
-              className="flex-1 min-w-[220px]"
-            />
-            <button type="submit" className="btn-indigo !min-h-[42px] text-xs px-6">
-              <Search size={15} /> {loading ? 'Syncing...' : 'Sync Patient'}
-            </button>
-          </form>
-
-          {statusMsg && (
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
-              <CheckCircle2 size={15} />
-              <span>{statusMsg}</span>
-            </div>
-          )}
         </div>
 
-        {/* Send Live Reminder Alert */}
-        <form onSubmit={handleSendAlert} className="bento-card p-6 space-y-3">
-          <div className="flex items-center gap-2 font-extrabold text-indigoBg">
-            <Bell size={18} className="text-amberBg" />
-            <h2>Send Reminder Alert to Patient</h2>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input
-              required
-              value={message}
-              onChange={e => setMessage(e.target.value)}
-              placeholder="e.g. Please take your Metformin after dinner"
-              className="flex-1 min-w-[220px]"
-            />
-            <button type="submit" className="btn-emerald !min-h-[42px] text-xs px-6">
-              <Send size={15} /> Send Alert Now
-            </button>
-          </div>
-        </form>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Stock Status */}
-          <div className="bento-card p-6 space-y-3">
-            <div className="flex items-center gap-2 font-extrabold text-indigoBg">
-              <Pill size={18} />
-              <h3>Live Medicine Stock ({meds.length})</h3>
-            </div>
-            {meds.length === 0 ? (
-              <p className="text-xs text-slate-400 py-3">
-                No medicines found for this mobile number yet.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {meds.map(m => {
-                  const low = Number(m.stock) <= 5
-                  return (
-                    <div key={m.id} className="p-3 rounded-xl bg-alabaster border border-line flex items-center justify-between">
-                      <div>
-                        <div className="font-bold text-sm text-ink">{m.name}</div>
-                        <div className="text-[11px] text-slate-500">{m.dose} • {m.food} food</div>
-                      </div>
-                      <span
-                        className={`text-xs font-extrabold px-2.5 py-1 rounded-full ${
-                          low ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
-                        }`}
-                      >
-                        {m.stock} left
-                      </span>
-                    </div>
-                  )
-                })}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left: Adherence Summary */}
+          <div className="lg:col-span-5 space-y-6">
+            <div className="bento-card p-6 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="font-extrabold text-indigoBg text-lg flex items-center gap-2">
+                  <Users size={18} /> Today&apos;s Adherence
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  {takenCount} of {doseCards.length} doses completed today
+                </p>
+                <div className="mt-3 flex items-center gap-1.5 text-xs font-bold text-emeraldBg">
+                  <Pill size={14} /> {meds.length} Active Medicines
+                </div>
               </div>
-            )}
+              <ProgressRing value={takenCount} max={totalCount} size={108} label="Taken" />
+            </div>
           </div>
 
-          {/* Sent Alerts History */}
-          <div className="bento-card p-6 space-y-3">
-            <div className="flex items-center gap-2 font-extrabold text-indigoBg">
-              <Bell size={18} />
-              <h3>Recent Alerts Sent ({alerts.length})</h3>
-            </div>
-            {alerts.length === 0 ? (
-              <p className="text-xs text-slate-400 py-3">No reminder alerts sent yet.</p>
-            ) : (
-              <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1">
-                {alerts.map(a => (
-                  <div key={a.id} className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs font-bold text-amber-950">
-                    {a.message}
-                  </div>
+          {/* Right: Send Live Reminder Alert */}
+          <div className="lg:col-span-7 space-y-4">
+            <form onSubmit={handleSend} className="bento-card p-6 space-y-4">
+              <div className="flex items-center gap-2 font-extrabold text-indigoBg">
+                <Bell size={18} className="text-amber-500" />
+                <h2>Send Reminder Alert to {patientName}</h2>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {['Please take your morning medicine after food.', 'Time for your night dose!'].map(q => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => setMessage(q)}
+                    className="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
+                  >
+                    {q}
+                  </button>
                 ))}
               </div>
-            )}
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={message}
+                  onChange={e => setMessage(e.target.value)}
+                  placeholder="Type a friendly reminder..."
+                  className="flex-1"
+                />
+                <button type="submit" disabled={sending} className="btn-emerald shrink-0">
+                  <Send size={16} /> {sending ? '...' : 'Send'}
+                </button>
+              </div>
+
+              {feedback && (
+                <div className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
+                  <CheckCircle2 size={14} /> {feedback}
+                </div>
+              )}
+            </form>
+
+            <div className="bento-card p-6 space-y-3">
+              <h3 className="text-sm font-extrabold text-slate-600 uppercase tracking-wider">Recent Alerts</h3>
+              {alerts.length === 0 ? (
+                <p className="text-xs text-slate-400 py-3">No reminders sent yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {alerts.map(a => (
+                    <div key={a.id} className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm font-bold text-amber-950">
+                      • {a.message}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
