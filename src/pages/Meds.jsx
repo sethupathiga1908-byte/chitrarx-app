@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Plus, Pill, Eye, Calendar, Utensils } from 'lucide-react'
 import { getMeds, addMed, SLOTS, TAGS } from '../services/storage.js'
 import MedsStats from '../components/MedsStats.jsx'
+import TypePicker from '../components/TypePicker.jsx'
 import Layout from '../components/Layout.jsx'
 import { BackButton } from '../components/ui.jsx'
 
@@ -55,6 +56,7 @@ export default function Meds() {
                 Medicine Name *
                 <input required value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="e.g. Metformin 500mg" />
               </label>
+              <TypePicker value={f.dose} onChange={dose => setF({ ...f, dose })} />
               <label className="space-y-1 text-xs font-bold text-slate-700">
                 Dosage *
                 <input required value={f.dose} onChange={e => setF({ ...f, dose: e.target.value })} placeholder="e.g. 1 tablet" />

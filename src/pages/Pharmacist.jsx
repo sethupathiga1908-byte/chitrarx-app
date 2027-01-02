@@ -18,6 +18,7 @@ import {
   upsertMedicine
 } from '../services/supabase.js'
 import { RoleArt } from '../components/art.jsx'
+import TypePicker from '../components/TypePicker.jsx'
 import Layout from '../components/Layout.jsx'
 import { BackButton } from '../components/ui.jsx'
 
@@ -340,6 +341,8 @@ export default function Pharmacist() {
                       </label>
                     </div>
                   </div>
+
+                  <TypePicker value={medForm.dose} onChange={dose => setMedForm(m => ({ ...m, dose }))} />
 
                   <div className="space-y-1.5">
                     <span className="text-xs font-bold text-slate-700">Daily Schedule Slots</span>
