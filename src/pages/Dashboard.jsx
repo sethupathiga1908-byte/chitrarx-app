@@ -13,7 +13,7 @@ import {
   Bell
 } from 'lucide-react'
 import { getMeds, read, write, take, status } from '../services/storage.js'
-import { fetchMedicinesByPhone, fetchAlertsByPhone } from '../services/supabase.js'
+import { fetchMedicinesByPhone, fetchAlertsByPhone, logDose, decrementStock } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
 import { ProgressRing, StatusBadge, PillArt } from '../components/ui.jsx'
 
@@ -66,6 +66,8 @@ export default function Dashboard() {
 
   const markTaken = (medId, slot) => {
     take(medId, slot)
+    logDose(medId, slot, 'Taken').catch(() => {})
+    decrementStock(medId).catch(() => {})
     setMeds(prev => prev.map(m => (m.id === medId ? { ...m, stock: Math.max(0, m.stock - 1) } : m)))
   }
 
@@ -109,7 +111,7 @@ export default function Dashboard() {
           <Link to="/caregiver" className="py-2 text-slate-600">Caregiver</Link>
         </nav>
 
-        {/* 5-day strip, today in the middle */}
+        {/* 5-day strip, today in the middle (display only) */}
         <div className="grid grid-cols-5 gap-2 text-center">
           {[-2, -1, 0, 1, 2].map(n => {
             const d = new Date()
@@ -199,7 +201,7 @@ export default function Dashboard() {
                 </div>
               ) : (
                 <p className="text-xs text-slate-500">
-                  Add your checking pharmacist's phone number to ask doubts directly via Call or WhatsApp.
+                  Add your checking pharmacist&apos;s phone number to ask doubts directly via Call or WhatsApp.
                 </p>
               )}
             </div>
@@ -266,11 +268,7 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
-      <Link
-        to="/meds"
-        aria-label="Add medicine"
-        className="md:hidden fixed right-4 bottom-20 z-40 w-14 h-14 rounded-full bg-emeraldBg text-white shadow-lg flex items-center justify-center"
-      >
+      <Link to="/meds" aria-label="Add medicine" className="md:hidden fixed right-4 bottom-20 z-40 w-14 h-14 rounded-full bg-emeraldBg text-white shadow-lg flex items-center justify-center">
         <Plus size={26} />
       </Link>
     </Layout>
