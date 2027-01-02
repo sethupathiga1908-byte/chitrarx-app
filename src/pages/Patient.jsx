@@ -137,7 +137,7 @@ export default function Patient() {
   const due = slots.find(
     s => statusOf(s) !== 'Taken' && (demo || (hour >= SLOTS[s].hour - 1 && hour < SLOTS[s].hour + 2))
   )
-  const expired = m.expiry < new Date().toLocaleDateString('en-CA')
+  const expired = Boolean(m.expiry) && m.expiry < new Date().toLocaleDateString('en-CA')
   const blocked = expired || check === 'Mismatch' || check === 'Uncertain'
 
   const ta = lang === 'ta'
@@ -255,7 +255,7 @@ export default function Patient() {
           </div>
         </MedicineCard>
 
-        <div className="surface-card p-3 space-y-3">
+        <div className="bento-card p-3 space-y-3">
           <div className="grid grid-cols-2 gap-2 bg-cream p-1 rounded-2xl" role="group" aria-label="Instruction language">
             <button
               type="button"
@@ -300,8 +300,8 @@ export default function Patient() {
             disabled={!due || blocked}
             onClick={() => {
               take(m.id, due)
-              logDose(m.id, due, 'Taken')
-              decrementStock(m.id)
+              logDose(m.id, due, 'Taken').catch(() => {})
+              decrementStock(m.id).catch(() => {})
               setRemoteTaken(prev => [...new Set([...prev, due])])
               refresh(n => n + 1)
             }}
@@ -325,7 +325,7 @@ export default function Patient() {
           </label>
         </div>
 
-        <div className="surface-card p-4 space-y-3">
+        <div className="bento-card p-4 space-y-3">
           <SecondaryButton className="w-full" onClick={() => setCheck('open')}>
             <Camera size={18} className="text-teal" aria-hidden="true" />
             <span>{lang === 'ta' ? 'மருந்து அட்டையை சரிபார்' : 'Check Blister Pack'}</span>
@@ -359,7 +359,7 @@ export default function Patient() {
           )}
         </div>
 
-        <div className="surface-card p-4 space-y-3">
+        <div className="bento-card p-4 space-y-3">
           <SecondaryButton className="w-full" onClick={record}>
             <Mic size={18} className={rec ? 'text-rose-600' : 'text-teal'} aria-hidden="true" />
             <span>
