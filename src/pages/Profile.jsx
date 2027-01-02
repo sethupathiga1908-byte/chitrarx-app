@@ -1,273 +1,317 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
-  User,
+  UserRound,
   Phone,
-  ShieldCheck,
-  CheckCircle2,
-  HeartPulse,
   Stethoscope,
-  Building2,
-  BadgeCheck,
-  Clock,
-  Users
+  HeartPulse,
+  ShieldCheck,
+  Save,
+  LogOut,
+  MessageCircle,
+  CheckCircle2
 } from 'lucide-react'
-import { read, write, getMeds } from '../services/storage.js'
+import { read, write } from '../services/storage.js'
 import { RoleArt } from '../components/art.jsx'
 import Layout from '../components/Layout.jsx'
-import { BackButton } from '../components/ui.jsx'
 
 export default function Profile() {
-  const role = read('role', 'patient')
-  const [name, setName] = useState(() => read('user_name', 'Chitra'))
-  const [phone, setPhone] = useState(() => read('user_phone', ''))
-
-  // Patient fields
-  const [pharmPhone, setPharmPhone] = useState(() => read('pharmacist_phone', ''))
-  const [doctor, setDoctor] = useState(() => read('doctor_name', ''))
-  const [condition, setCondition] = useState(() => read('user_condition', ''))
-
-  // Pharmacist fields
-  const [storeName, setStoreName] = useState(() => read('pharmacy_name', ''))
-  const [licenseNo, setLicenseNo] = useState(() => read('pharmacy_license', ''))
-  const [hours, setHours] = useState(() => read('pharmacy_hours', '9:00 AM - 9:00 PM'))
-
-  // Caregiver fields
-  const [relation, setRelation] = useState(() => read('caregiver_relation', ''))
-  const [patientName, setPatientName] = useState(() => read('linked_patient_name', 'Chitra'))
-  const [patientPhone, setPatientPhone] = useState(() => read('user_phone', ''))
-
+  const go = useNavigate()
+  const [role, setRole] = useState(() => read('role', 'patient'))
   const [saved, setSaved] = useState(false)
-  const medsCount = getMeds().length
 
-  const badgeText =
-    role === 'pharmacist'
-      ? 'Rx Studio Verified'
-      : role === 'caregiver'
-        ? 'Live Sync Active'
-        : `${medsCount} Active Medicines`
+  const [profile, setProfile] = useState(() =>
+    read('patient_profile', {
+      name: read('user_name', 'Sethu'),
+      phone: read('user_phone', ''),
+      age: '',
+      bloodGroup: 'O+',
+      condition: '',
+      doctorName: '',
+      caregiverName: '',
+      caregiverRelation: 'Family Member',
+      caregiverPhone: '',
+      pharmacistName: '',
+      pharmacistShop: '',
+      pharmacistPhone: read('pharmacist_phone', '')
+    })
+  )
+
+  const updateField = (key, val) => {
+    setProfile(prev => ({ ...prev, [key]: val }))
+    setSaved(false)
+  }
 
   const handleSave = e => {
     e.preventDefault()
-    write('user_name', name.trim() || 'User')
-    write('user_phone', phone.trim())
-
-    if (role === 'pharmacist') {
-      write('pharmacy_name', storeName.trim())
-      write('pharmacy_license', licenseNo.trim())
-      write('pharmacy_hours', hours.trim())
-    } else if (role === 'caregiver') {
-      write('caregiver_relation', relation.trim())
-      write('linked_patient_name', patientName.trim())
-      write('user_phone', patientPhone.trim())
-    } else {
-      write('pharmacist_phone', pharmPhone.trim())
-      write('doctor_name', doctor.trim())
-      write('user_condition', condition.trim())
-    }
-
+    write('patient_profile', profile)
+    write('user_name', profile.name.trim() || 'Patient')
+    write('user_phone', profile.phone.trim())
+    write('pharmacist_phone', profile.pharmacistPhone.trim())
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
   }
 
+  const switchRole = nextRole => {
+    setRole(nextRole)
+    write('role', nextRole)
+    if (nextRole === 'pharmacist') go('/pharmacist')
+    else if (nextRole === 'caregiver') go('/caregiver')
+    else go('/home')
+  }
+
+  const handleLogout = () => {
+    go('/')
+  }
+
   return (
     <Layout>
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="flex items-center justify-between gap-3">
-          <BackButton to="/home" label="Back to Home" />
-          <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigoBg border border-indigo-200 capitalize">
-            {role} Profile
-          </span>
-        </div>
-
-        {/* Profile Header Card */}
-        <div className="bento-card p-6 bg-indigoBg text-white border-none flex flex-wrap items-center justify-between gap-4">
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Top Profile Header Card */}
+        <div className="bento-card !rounded-3xl p-6 !bg-indigoBg text-white border-none flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <RoleArt role={role} />
             <div>
-              <h1 className="text-2xl font-extrabold leading-tight">{name || 'User'}</h1>
-              <p className="text-xs text-indigo-200 mt-0.5">
-                {phone ? `+91 ${phone}` : 'Add your mobile number'}
+              <h1 className="text-2xl font-extrabold">{profile.name || 'Patient Name'}</h1>
+              <p className="text-emerald-300 text-xs font-bold uppercase tracking-wider mt-0.5">
+                {role} Account
               </p>
-              <span className="inline-block mt-2 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-emerald-300">
-                {badgeText}
-              </span>
+              {profile.phone && (
+                <p className="text-indigo-200 text-xs font-mono mt-1">+91 {profile.phone}</p>
+              )}
             </div>
           </div>
-          <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-white/10 text-indigo-100 capitalize">
-            Active Role: {role}
-          </span>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="btn-soft !min-h-[40px] text-xs bg-white/10 text-white border-white/20 hover:bg-rose-500/80"
+          >
+            <LogOut size={15} /> Logout
+          </button>
         </div>
 
-        {saved && (
-          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
-            <CheckCircle2 size={16} />
-            <span>Profile details saved on this device!</span>
+        <form onSubmit={handleSave} className="space-y-6">
+          {/* 1. Patient Medical Details */}
+          <div className="bento-card p-6 space-y-4">
+            <div className="flex items-center gap-2 font-extrabold text-indigoBg text-lg border-b border-line pb-2">
+              <Stethoscope size={20} className="text-emeraldBg" />
+              <h2>Patient & Medical Details</h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Full Name *
+                <input
+                  required
+                  value={profile.name}
+                  onChange={e => updateField('name', e.target.value)}
+                  placeholder="e.g. Sethupathi G A"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Mobile Number *
+                <input
+                  type="tel"
+                  maxLength={10}
+                  value={profile.phone}
+                  onChange={e => updateField('phone', e.target.value.replace(/\D/g, ''))}
+                  placeholder="10-digit number"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Age
+                <input
+                  type="number"
+                  min="1"
+                  max="120"
+                  value={profile.age}
+                  onChange={e => updateField('age', e.target.value)}
+                  placeholder="e.g. 58"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Blood Group
+                <select value={profile.bloodGroup} onChange={e => updateField('bloodGroup', e.target.value)}>
+                  {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map(bg => (
+                    <option key={bg} value={bg}>{bg}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Health Condition / Disease
+                <input
+                  value={profile.condition}
+                  onChange={e => updateField('condition', e.target.value)}
+                  placeholder="e.g. Type 2 Diabetes, BP"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Consulting Doctor Name
+                <input
+                  value={profile.doctorName}
+                  onChange={e => updateField('doctorName', e.target.value)}
+                  placeholder="e.g. Dr. Ramesh Kumar"
+                />
+              </label>
+            </div>
           </div>
-        )}
 
-        {/* Role-Based Edit Profile Form */}
-        <form onSubmit={handleSave} className="bento-card p-6 space-y-5">
-          <div className="flex items-center gap-2 font-extrabold text-indigoBg border-b border-line pb-3">
-            <User size={18} />
-            <h2>
-              {role === 'pharmacist'
-                ? 'Pharmacy & License Details'
-                : role === 'caregiver'
-                  ? 'Caregiver & Linked Patient Details'
-                  : 'Personal & Care Details'}
-            </h2>
+          {/* 2. Caregiver (Family Member) Details */}
+          <div className="bento-card p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+              <div className="flex items-center gap-2 font-extrabold text-indigoBg text-lg">
+                <HeartPulse size={20} className="text-amberBg" />
+                <h2>Caregiver (Family Member)</h2>
+              </div>
+              {profile.caregiverPhone && (
+                <div className="flex gap-2">
+                  <a href={`tel:+91${profile.caregiverPhone}`} className="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 text-indigoBg inline-flex items-center gap-1">
+                    <Phone size={12} /> Call
+                  </a>
+                  <a
+                    href={`https://wa.me/91${profile.caregiverPhone}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 inline-flex items-center gap-1"
+                  >
+                    <MessageCircle size={12} /> WhatsApp
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Family Member Name
+                <input
+                  value={profile.caregiverName}
+                  onChange={e => updateField('caregiverName', e.target.value)}
+                  placeholder="e.g. Karthik"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Relation
+                <input
+                  value={profile.caregiverRelation}
+                  onChange={e => updateField('caregiverRelation', e.target.value)}
+                  placeholder="e.g. Son / Daughter"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Caregiver Phone Number
+                <input
+                  type="tel"
+                  maxLength={10}
+                  value={profile.caregiverPhone}
+                  onChange={e => updateField('caregiverPhone', e.target.value.replace(/\D/g, ''))}
+                  placeholder="10-digit number"
+                />
+              </label>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block space-y-1">
-              <span className="text-xs font-bold text-slate-700">Full Name</span>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="Enter your full name"
-              />
-            </label>
+          {/* 3. Checking Pharmacist Details */}
+          <div className="bento-card p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+              <div className="flex items-center gap-2 font-extrabold text-indigoBg text-lg">
+                <ShieldCheck size={20} className="text-emeraldBg" />
+                <h2>Checking Pharmacist Details</h2>
+              </div>
+              {profile.pharmacistPhone && (
+                <div className="flex gap-2">
+                  <a href={`tel:+91${profile.pharmacistPhone}`} className="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 text-indigoBg inline-flex items-center gap-1">
+                    <Phone size={12} /> Call
+                  </a>
+                  <a
+                    href={`https://wa.me/91${profile.pharmacistPhone}?text=${encodeURIComponent(`Hi, I am ${profile.name}. I have a doubt about my prescription on ChitraRx.`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 inline-flex items-center gap-1"
+                  >
+                    <MessageCircle size={12} /> WhatsApp Doubt
+                  </a>
+                </div>
+              )}
+            </div>
 
-            <label className="block space-y-1">
-              <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                <Phone size={12} className="text-emeraldBg" /> Mobile Number
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Pharmacist Name
+                <input
+                  value={profile.pharmacistName}
+                  onChange={e => updateField('pharmacistName', e.target.value)}
+                  placeholder="e.g. Suresh"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Medical Shop Name
+                <input
+                  value={profile.pharmacistShop}
+                  onChange={e => updateField('pharmacistShop', e.target.value)}
+                  placeholder="e.g. Apollo Pharmacy"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-bold text-slate-700">
+                Pharmacist Phone Number
+                <input
+                  type="tel"
+                  maxLength={10}
+                  value={profile.pharmacistPhone}
+                  onChange={e => updateField('pharmacistPhone', e.target.value.replace(/\D/g, ''))}
+                  placeholder="10-digit number"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* Save Button */}
+          <div className="flex items-center gap-4">
+            <button type="submit" className="btn-emerald px-8">
+              <Save size={18} /> Save Profile Details
+            </button>
+            {saved && (
+              <span className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700">
+                <CheckCircle2 size={18} /> Profile saved successfully!
               </span>
-              <input
-                type="tel"
-                maxLength={10}
-                value={phone}
-                onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
-                placeholder="10-digit number"
-              />
-            </label>
-
-            {role === 'pharmacist' && (
-              <>
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <Building2 size={12} className="text-indigoBg" /> Pharmacy / Store Name
-                  </span>
-                  <input
-                    type="text"
-                    value={storeName}
-                    onChange={e => setStoreName(e.target.value)}
-                    placeholder="e.g. Sri Murugan Medicals"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <BadgeCheck size={12} className="text-emeraldBg" /> License No. / Reg ID
-                  </span>
-                  <input
-                    type="text"
-                    value={licenseNo}
-                    onChange={e => setLicenseNo(e.target.value)}
-                    placeholder="e.g. TN-CHN-2026-104"
-                  />
-                </label>
-
-                <label className="block space-y-1 sm:col-span-2">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <Clock size={12} className="text-amber-600" /> Consultation Hours
-                  </span>
-                  <input
-                    type="text"
-                    value={hours}
-                    onChange={e => setHours(e.target.value)}
-                    placeholder="e.g. 9:00 AM - 9:00 PM"
-                  />
-                </label>
-              </>
-            )}
-
-            {role === 'caregiver' && (
-              <>
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <Users size={12} className="text-amber-600" /> Relationship
-                  </span>
-                  <input
-                    type="text"
-                    value={relation}
-                    onChange={e => setRelation(e.target.value)}
-                    placeholder="e.g. Son / Daughter / Spouse"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-slate-700">Linked Patient Name</span>
-                  <input
-                    type="text"
-                    value={patientName}
-                    onChange={e => setPatientName(e.target.value)}
-                    placeholder="e.g. Chitra"
-                  />
-                </label>
-
-                <label className="block space-y-1 sm:col-span-2">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <Phone size={12} className="text-emeraldBg" /> Patient Mobile Number
-                  </span>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={patientPhone}
-                    onChange={e => setPatientPhone(e.target.value.replace(/\D/g, ''))}
-                    placeholder="10-digit patient number"
-                  />
-                </label>
-              </>
-            )}
-
-            {role === 'patient' && (
-              <>
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <ShieldCheck size={12} className="text-indigoBg" /> Pharmacist Phone
-                  </span>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={pharmPhone}
-                    onChange={e => setPharmPhone(e.target.value.replace(/\D/g, ''))}
-                    placeholder="For Call / WhatsApp doubts"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <Stethoscope size={12} className="text-emeraldBg" /> Consulting Doctor
-                  </span>
-                  <input
-                    type="text"
-                    value={doctor}
-                    onChange={e => setDoctor(e.target.value)}
-                    placeholder="e.g. Dr. Ramesh"
-                  />
-                </label>
-
-                <label className="block space-y-1 sm:col-span-2">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <HeartPulse size={12} className="text-rose-500" /> Health Condition / Notes
-                  </span>
-                  <input
-                    type="text"
-                    value={condition}
-                    onChange={e => setCondition(e.target.value)}
-                    placeholder="e.g. Diabetes, Blood Pressure"
-                  />
-                </label>
-              </>
             )}
           </div>
-
-          <button type="submit" className="btn-emerald w-full">
-            <CheckCircle2 size={18} /> Save Profile
-          </button>
         </form>
+
+        {/* Quick Switch Role */}
+        <div className="bento-card p-6 space-y-3">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">Switch Role</h2>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { id: 'patient', label: 'Patient', Icon: UserRound },
+              { id: 'pharmacist', label: 'Pharmacist', Icon: ShieldCheck },
+              { id: 'caregiver', label: 'Caregiver', Icon: HeartPulse }
+            ].map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => switchRole(id)}
+                className={`p-3.5 rounded-2xl border-2 flex flex-col items-center gap-1.5 font-bold text-xs transition-all ${
+                  role === id
+                    ? 'border-emeraldBg bg-emerald-50 text-emerald-800'
+                    : 'border-line bg-white text-slate-600 hover:border-indigoBg/30'
+                }`}
+              >
+                <Icon size={20} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </Layout>
   )
