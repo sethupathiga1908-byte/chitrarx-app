@@ -3,7 +3,7 @@ import { Sunrise, Sun, Moon, Check } from 'lucide-react'
 import { getMeds, status, take, SLOTS } from '../services/storage.js'
 import { logDose, decrementStock } from '../services/supabase.js'
 import Layout from '../components/Layout.jsx'
-import { StatusBadge } from '../components/ui.jsx'
+import { StatusBadge, PillArt } from '../components/ui.jsx'
 
 const GROUPS = [
   { key: 'morning', title: 'Morning', time: '8:00 AM', icon: Sunrise, color: 'text-amberBg bg-amber-50' },
@@ -11,14 +11,16 @@ const GROUPS = [
   { key: 'night', title: 'Night', time: '9:00 PM', icon: Moon, color: 'text-indigoBg bg-indigo-50' }
 ]
 
+const FOOD = { before: 'Before food', with: 'With food', after: 'After food' }
+
 export default function Schedule() {
   const [, refresh] = useState(0)
   const meds = getMeds()
 
   const markTaken = (id, slot) => {
     take(id, slot)
-    logDose(id, slot, 'Taken')
-    decrementStock(id)
+    logDose(id, slot, 'Taken').catch(() => {})
+    decrementStock(id).catch(() => {})
     refresh(n => n + 1)
   }
 
@@ -27,7 +29,7 @@ export default function Schedule() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-extrabold text-indigoBg">Daily Medication Schedule</h1>
-          <p className="text-sm text-slate-500">Tap “Mark as Taken” to log your dose and sync live with Supabase.</p>
+          <p className="text-sm text-slate-500">Tap “Mark as Taken” to log your dose.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -53,11 +55,12 @@ export default function Schedule() {
                       const st = status(m.id, key)
                       return (
                         <div key={m.id} className="p-3.5 rounded-2xl bg-alabaster border border-line space-y-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <PillArt med={m} />
+                            <div className="flex-1 min-w-0">
                               <div className="font-bold text-ink text-sm">{m.name}</div>
                               <div className="text-xs text-slate-500">
-                                {m.dose} • {m.food === 'after' ? 'After food' : 'Before food'}
+                                {m.dose} • {FOOD[m.food] || m.food}
                               </div>
                             </div>
                             <StatusBadge status={st} />
@@ -67,7 +70,7 @@ export default function Schedule() {
                             <button
                               type="button"
                               onClick={() => markTaken(m.id, key)}
-                              className="btn-emerald w-full !min-h-[42px] text-xs"
+                              className="btn-emerald w-full !min-h-[44px] text-xs"
                             >
                               <Check size={16} strokeWidth={3} aria-hidden="true" />
                               Mark as Taken
