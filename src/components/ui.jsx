@@ -199,10 +199,11 @@ export function ProgressBar({ value = 0, max = 100, className = '' }) {
 // Picks an illustration from the medicine's name and dose text
 export function PillArt({ med }) {
   const text = `${med.name} ${med.dose}`.toLowerCase()
-  const kind = /syrup|\bml\b/.test(text) ? 'syrup' : /capsule|\bcap\b/.test(text) ? 'capsule' : 'tablet'
+  const kind = /drops?\b/.test(text) ? 'drops' : /syrup|\bml\b/.test(text) ? 'syrup' : /capsule|\bcap\b/.test(text) ? 'capsule' : 'tablet'
   return (
     <span className="w-11 h-11 shrink-0 rounded-full bg-indigo-50 flex items-center justify-center">
       <svg width="30" height="30" viewBox="0 0 32 32" role="img" aria-label={kind}>
+        {kind === 'drops' && <path d="M16 4C16 4 7 15 7 20a9 9 0 0 0 18 0C25 15 16 4 16 4z" fill="#3B82F6" />}
         {kind === 'syrup' && (<><rect x="12" y="3" width="8" height="5" rx="1" fill="#1E1B4B" /><rect x="8" y="8" width="16" height="21" rx="4" fill="#B45309" /><rect x="10" y="15" width="12" height="8" rx="1" fill="#fff" /></>)}
         {kind === 'capsule' && (<g transform="rotate(45 16 16)"><rect x="10" y="3" width="12" height="26" rx="6" fill="#E2E8F0" /><path d="M10 16V9a6 6 0 0 1 12 0v7z" fill="#3B82F6" /></g>)}
         {kind === 'tablet' && (<><circle cx="16" cy="16" r="11" fill="#fff" stroke="#10B981" strokeWidth="2.5" /><path d="M9 23 23 9" stroke="#10B981" strokeWidth="2.5" /></>)}
